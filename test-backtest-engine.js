@@ -466,7 +466,8 @@
       !!result.statistics &&
       Number.isFinite(
         result.statistics.candlesProcessed
-      )
+      ) &&
+      result.statistics.breakEven === 0
     );
 
     test(
