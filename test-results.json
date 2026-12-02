@@ -1,16 +1,16 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-02T07:40:22.299Z",
-  "commit": "cd575c0c9b4ab757fa2052f307609c6449274842",
-  "workflowRunId": "46834555456",
-  "workflowRunNumber": "63",
+  "generatedAt": "2026-12-02T07:57:00.265Z",
+  "commit": "910f057916accba3dd01fcd6976d463b4ecad92a",
+  "workflowRunId": "46836870761",
+  "workflowRunNumber": "64",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
-    "passed": 138,
+    "passed": 141,
     "failed": 0,
-    "total": 138,
+    "total": 141,
     "suitesPassed": 8,
     "suitesFailed": 0,
     "suitesIncomplete": 0
@@ -51,9 +51,9 @@
       "name": "Advanced Backtest V1.2",
       "log": "backtest-advanced-test.log",
       "status": "PASSED",
-      "passed": 19,
+      "passed": 22,
       "failed": 0,
-      "total": 19,
+      "total": 22,
       "error": null
     },
     {
