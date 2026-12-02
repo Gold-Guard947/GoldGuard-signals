@@ -32,6 +32,8 @@ jobs:
           node --check app.js
           node --check test-dashboard-backtest.js
           node --check performance-report.js
+          node --check out-of-sample.js
+          node --check test-out-of-sample.js
           node --check test-performance-report.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
@@ -43,6 +45,8 @@ jobs:
           test -f historical-integration.js
           test -f backtest-engine.js
           test -f performance-report.js
+          test -f out-of-sample.js
+          test -f test-out-of-sample.js
           test -f test-dashboard-backtest.js
           test -f test-performance-report.js
           test -f execution-cost.js
@@ -147,6 +151,7 @@ jobs:
           run_test "Backtest Regression V1.3" node test-backtest-node.js
           run_test "Backtest Engine V1.2" node test-backtest-engine.js
           run_test "Historical Performance Report V1.0" node test-performance-report.js
+          run_test "Out-of-Sample Windows V1.0" node test-out-of-sample.js
           run_test "Advanced Backtest V1.2" node test-backtest-advanced.js
           run_test "End-to-End Tests" node test-end-to-end.js
           run_test "Full Backtest Integration" node test-full-backtest-integration.js
