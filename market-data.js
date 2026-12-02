@@ -1,331 +1,140 @@
-
-
 /*
-
- GOLDGUARD MARKET DATA V1.2
-
+ GOLDGUARD MARKET DATA V1.3
  Historical XAUUSD market-data connection.
-
- Provider: AlgoSpecial
-
- Timeframes: H1, M15, M5
-
- Historical data only.
-
- No live feed.
-
- No fabricated prices.
-
- No trade execution.
-
+ Provider: AlgoSpecial | Timeframes: H1, M15, M5
+ Historical data only. No live feed, fabricated prices, or trade execution.
 */
-
 (function () {
-
   "use strict";
+  const API_URL = "https://www.algospecial.com/api/ohlc.php";
+  const TIMEFRAMES = ["H1", "M15", "M5"];
 
-  const API_URL =
-
-    "https://www.algospecial.com/api/ohlc.php";
-
-  function validateDates(from, to) {
-
-    if (
-
-      typeof from !== "string" ||
-
-      typeof to !== "string" ||
-
-      !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
-
-      !/^\d{4}-\d{2}-\d{2}$/.test(to)
-
-    ) {
-
-      throw new Error("Invalid date format");
-
-    }
-
-    const start = Date.parse(from + "T00:00:00Z");
-
-    const end = Date.parse(to + "T00:00:00Z");
-
-    if (
-
-      !Number.isFinite(start) ||
-
-      !Number.isFinite(end) ||
-
-      end < start ||
-
-      (end - start) / 86400000 > 30
-
-    ) {
-
-      throw new Error("Date range must be 31 days or less");
-
-    }
-
+  function validCalendarDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const p = value.split("-").map(Number);
+    const date = new Date(0);
+    date.setUTCFullYear(p[0], p[1] - 1, p[2]);
+    date.setUTCHours(0, 0, 0, 0);
+    return date.getUTCFullYear() === p[0] && date.getUTCMonth() === p[1] - 1 && date.getUTCDate() === p[2];
   }
 
-  function validateCandles(candles, timeframe) {
+  function validateDates(from, to) {
+    if (!validCalendarDate(from) || !validCalendarDate(to)) throw new Error("Invalid calendar date; use YYYY-MM-DD");
+    const start = Date.parse(from + "T00:00:00Z");
+    const end = Date.parse(to + "T00:00:00Z");
+    if (end < start || (end - start) / 86400000 > 30) throw new Error("Date range must be 31 calendar days or less");
+  }
 
-    if (!Array.isArray(candles) || candles.length === 0) {
+  function parseTimestamp(value) {
+    if (typeof value !== "string") return null;
+    const m = value.match(/^(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+    if (!m) return null;
+    const p = m.slice(1).map(Number);
+    const d = new Date(0);
+    d.setUTCFullYear(p[0], p[1] - 1, p[2]);
+    d.setUTCHours(p[3], p[4], p[5], 0);
+    if (d.getUTCFullYear() !== p[0] || d.getUTCMonth() !== p[1] - 1 ||
+        d.getUTCDate() !== p[2] || d.getUTCHours() !== p[3] ||
+        d.getUTCMinutes() !== p[4] || d.getUTCSeconds() !== p[5]) return null;
+    return d.getTime();
+  }
 
-      throw new Error(timeframe + " data missing");
+  function optionalNonNegative(value, field, tf, index) {
+    if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) return null;
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) throw new Error(tf + " invalid " + field + " at candle " + index);
+    return n;
+  }
 
-    }
+  function validateCandles(candles, tf) {
+    if (!Array.isArray(candles) || candles.length === 0) throw new Error(tf + " data missing");
+    if (candles.length > 2000) throw new Error(tf + " exceeds preview row limit");
+    const output = [];
+    let previous = null;
 
-    if (candles.length > 2000) {
+    for (let i = 0; i < candles.length; i += 1) {
+      const c = candles[i];
+      if (!c || typeof c !== "object" || Array.isArray(c)) throw new Error(tf + " invalid candle at index " + i);
+      const timestampMs = parseTimestamp(c.Timestamp);
+      if (timestampMs === null) throw new Error(tf + " invalid timestamp at candle " + i);
+      if (previous !== null && timestampMs <= previous) throw new Error(tf + " timestamps must be unique and strictly chronological");
 
-      throw new Error(timeframe + " exceeds preview row limit");
-
-    }
-
-    for (const candle of candles) {
-
-      if (
-
-        !candle ||
-
-        typeof candle.Timestamp !== "string" ||
-
-        !/^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2}$/.test(candle.Timestamp)
-
-      ) {
-
-        throw new Error(timeframe + " invalid timestamp");
-
-      }
-
-      for (const field of [
-
-        "Open", "High", "Low", "Close"
-
-      ]) {
-
-        if (
-
-          !Number.isFinite(Number(candle[field])) ||
-
-          Number(candle[field]) <= 0
-
-        ) {
-
-          throw new Error(timeframe + " invalid " + field);
-
+      const prices = {};
+      for (const field of ["Open", "High", "Low", "Close"]) {
+        const raw = c[field];
+        const n = Number(raw);
+        if (raw === null || raw === undefined || raw === "" || !Number.isFinite(n) || n <= 0) {
+          throw new Error(tf + " invalid " + field + " at candle " + i);
         }
-
+        prices[field] = n;
       }
-
-      const open = Number(candle.Open);
-
-      const high = Number(candle.High);
-
-      const low = Number(candle.Low);
-
-      const close = Number(candle.Close);
-
-      if (
-
-        high < Math.max(open, close) ||
-
-        low > Math.min(open, close) ||
-
-        high < low
-
-      ) {
-
-        throw new Error(timeframe + " invalid OHLC values");
-
+      if (prices.High < Math.max(prices.Open, prices.Close) ||
+          prices.Low > Math.min(prices.Open, prices.Close) || prices.High < prices.Low) {
+        throw new Error(tf + " invalid OHLC relationships at candle " + i);
       }
-
+      output.push({
+        Timestamp: c.Timestamp,
+        Open: prices.Open, High: prices.High, Low: prices.Low, Close: prices.Close,
+        TickVolume: optionalNonNegative(c.TickVolume, "TickVolume", tf, i),
+        Spread: optionalNonNegative(c.Spread, "Spread", tf, i)
+      });
+      previous = timestampMs;
     }
-
-    return candles.map(candle => ({
-
-      Timestamp: candle.Timestamp,
-
-      Open: Number(candle.Open),
-
-      High: Number(candle.High),
-
-      Low: Number(candle.Low),
-
-      Close: Number(candle.Close),
-
-      TickVolume: Number(candle.TickVolume || 0),
-
-      Spread: Number(candle.Spread || 0)
-
-    }));
-
+    return output;
   }
 
   async function fetchTimeframe(tf, from, to) {
-
     const url = new URL(API_URL);
-
     url.searchParams.set("symbol", "XAUUSD");
-
     url.searchParams.set("tf", tf);
-
     url.searchParams.set("from", from);
-
     url.searchParams.set("to", to);
-
     url.searchParams.set("format", "json");
-
     const response = await fetch(url.toString());
-
-    if (!response.ok) {
-
-      throw new Error(
-
-        tf + " request failed: HTTP " + response.status
-
-      );
-
-    }
-
+    if (!response || !response.ok) throw new Error(tf + " request failed: HTTP " + (response ? response.status : "unknown"));
     const payload = await response.json();
-
-    if (!payload || !Array.isArray(payload.data)) {
-
-      throw new Error(tf + " invalid API response");
-
-    }
-
+    if (!payload || !Array.isArray(payload.data)) throw new Error(tf + " invalid API response");
     return validateCandles(payload.data, tf);
-
   }
 
   async function fetchHistorical(from, to, newsBlocked) {
-
     try {
-
       validateDates(from, to);
-
-      if (typeof newsBlocked !== "boolean") {
-
-        throw new Error("News status must be verified");
-
-      }
-
-      const results = await Promise.all([
-
-        fetchTimeframe("H1", from, to),
-
-        fetchTimeframe("M15", from, to),
-
-        fetchTimeframe("M5", from, to)
-
-      ]);
-
-      const historicalData = {
-
-        symbol: "XAUUSD",
-
-        h1: results[0],
-
-        m15: results[1],
-
-        m5: results[2],
-
-        newsBlocked: newsBlocked
-
-      };
-
+      if (typeof newsBlocked !== "boolean") throw new Error("News status must be verified");
+      const rows = await Promise.all(TIMEFRAMES.map(tf => fetchTimeframe(tf, from, to)));
+      const missingSpreadCandles = rows.reduce((sum, timeframe) =>
+        sum + timeframe.filter(c => c.Spread === null).length, 0);
+      const missingTickVolumeCandles = rows.reduce((sum, timeframe) =>
+        sum + timeframe.filter(c => c.TickVolume === null).length, 0);
       return {
-
         valid: true,
-
-        data: historicalData,
-
+        data: { symbol: "XAUUSD", h1: rows[0], m15: rows[1], m5: rows[2], newsBlocked },
+        quality: {
+          chronological: true,
+          duplicateTimestamps: 0,
+          missingSpreadCandles,
+          missingTickVolumeCandles,
+          spreadPolicy: "MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"
+        },
         mode: "HISTORICAL DATA ONLY"
-
       };
-
     } catch (error) {
-
-      return {
-
-        valid: false,
-
-        reason: error.message,
-
-        mode: "HISTORICAL DATA ONLY"
-
-      };
-
+      return { valid: false, reason: error && error.message ? error.message : "Historical data validation failed", mode: "HISTORICAL DATA ONLY" };
     }
-
   }
 
   async function fetchAndAnalyze(from, to, newsBlocked) {
-
-    const fetched = await fetchHistorical(
-
-      from,
-
-      to,
-
-      newsBlocked
-
-    );
-
-    if (!fetched.valid) {
-
-      return fetched;
-
-    }
-
-    const integration =
-
-      window.GoldGuardHistoricalIntegration;
-
+    const fetched = await fetchHistorical(from, to, newsBlocked);
+    if (!fetched.valid) return fetched;
+    const integration = window.GoldGuardHistoricalIntegration;
     if (!integration || typeof integration.analyze !== "function") {
-
-      return {
-
-        valid: false,
-
-        reason: "Historical integration missing",
-
-        mode: "HISTORICAL DATA ONLY"
-
-      };
-
+      return { valid: false, reason: "Historical integration missing", mode: "HISTORICAL DATA ONLY" };
     }
-
-    return {
-
-      valid: true,
-
-      analysis: integration.analyze(fetched.data),
-
-      mode: "HISTORICAL DATA ONLY"
-
-    };
-
+    return { valid: true, analysis: integration.analyze(fetched.data), quality: fetched.quality, mode: "HISTORICAL DATA ONLY" };
   }
 
-  window.GoldGuardMarketData = {
-
-    fetchHistorical: fetchHistorical,
-
-    fetchAndAnalyze: fetchAndAnalyze,
-
-    version: "1.2",
-
-    mode: "HISTORICAL DATA ONLY"
-
-  };
-
-  console.log(
-
-    "GoldGuard Market Data V1.2 loaded."
-
-  );
-
+  window.GoldGuardMarketData = Object.freeze({
+    fetchHistorical, fetchAndAnalyze, version: "1.3", mode: "HISTORICAL DATA ONLY"
+  });
+  if (window.console && typeof window.console.log === "function") window.console.log("GoldGuard Market Data V1.3 loaded.");
 })();
