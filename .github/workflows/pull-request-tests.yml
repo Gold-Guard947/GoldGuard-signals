@@ -28,6 +28,7 @@ jobs:
 
           node --check market-data.js
           node --check test-market-data-v1.3.js
+          node --check test-backtest-engine.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
