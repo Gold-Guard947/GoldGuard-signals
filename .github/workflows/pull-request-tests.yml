@@ -38,6 +38,69 @@ jobs:
           test -f test-historical-data-validator-v2.0.js
           test -f test-backtest-advanced.js
 
+      - name: Validate dashboard scripts and report data
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const assert = require("node:assert/strict");
+
+          const html = fs.readFileSync("index.html", "utf8");
+          const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(match => !/\bsrc\s*=/.test(match[1]));
+
+          assert.ok(inlineScripts.length > 0, "Dashboard must contain inline scripts.");
+          inlineScripts.forEach((match, index) => {
+            new vm.Script(match[2], { filename: "index.html inline script " + (index + 1) });
+          });
+
+          const report = JSON.parse(fs.readFileSync("test-results.json", "utf8"));
+          assert.ok(report && report.summary && Array.isArray(report.suites), "Report structure is invalid.");
+
+          const count = value => Number.isInteger(value) && value >= 0;
+          const summary = report.summary;
+          for (const key of ["passed", "failed", "total", "suitesPassed", "suitesFailed", "suitesIncomplete"]) {
+            assert.ok(count(summary[key]), "Invalid summary field: " + key);
+          }
+
+          let passed = 0;
+          let failed = 0;
+          let total = 0;
+          let suitesPassed = 0;
+          let suitesFailed = 0;
+          let suitesIncomplete = 0;
+
+          for (const suite of report.suites) {
+            assert.ok(suite && typeof suite.name === "string" && suite.name.trim(), "Suite name is missing.");
+            if (suite.status === "PASSED" || suite.status === "FAILED") {
+              for (const key of ["passed", "failed", "total"]) {
+                assert.ok(count(suite[key]), "Invalid " + key + " count for " + suite.name);
+              }
+              assert.equal(suite.passed + suite.failed, suite.total, "Suite total mismatch: " + suite.name);
+              passed += suite.passed;
+              failed += suite.failed;
+              total += suite.total;
+              if (suite.status === "PASSED") suitesPassed++;
+              else suitesFailed++;
+            } else {
+              assert.ok(["MISSING", "ERROR"].includes(suite.status), "Unknown suite status: " + suite.status);
+              assert.equal(suite.passed, null);
+              assert.equal(suite.failed, null);
+              assert.equal(suite.total, null);
+              suitesIncomplete++;
+            }
+          }
+
+          assert.equal(passed, summary.passed, "Aggregate passed count does not match suites.");
+          assert.equal(failed, summary.failed, "Aggregate failed count does not match suites.");
+          assert.equal(total, summary.total, "Aggregate total does not match suites.");
+          assert.equal(suitesPassed, summary.suitesPassed, "Passed suite count mismatch.");
+          assert.equal(suitesFailed, summary.suitesFailed, "Failed suite count mismatch.");
+          assert.equal(suitesIncomplete, summary.suitesIncomplete, "Incomplete suite count mismatch.");
+
+          console.log("Dashboard scripts valid; report reconciles: " + passed + " passed, " + failed + " failed, " + total + " total across " + report.suites.length + " suites.");
+          NODE
+
       - name: Run all GoldGuard test suites
         run: |
           set +e
