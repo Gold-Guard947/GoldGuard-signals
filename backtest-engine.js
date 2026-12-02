@@ -376,7 +376,8 @@
       invalidSignals: 0,
       unfilledSignals: 0,
       wins: 0,
-      losses: 0
+      losses: 0,
+      breakEven: 0
 
     };
 
@@ -416,7 +417,8 @@
 
         : (trade.entry - exitPrice) / riskDistance;
 
-      const profitPercent = rMultiple * RISK_PERCENT;
+      const recordedRMultiple = Number(rMultiple.toFixed(4));
+      const profitPercent = recordedRMultiple * RISK_PERCENT;
 
       // This equity model includes price-based spread
       // and slippage through the executable fill prices.
@@ -435,13 +437,13 @@
 
       totalCommission += exitCommission;
 
-      const actualOutcome = rMultiple > 0 ? "WIN" : "LOSS";
+      const actualOutcome = recordedRMultiple > 0
+        ? "WIN"
+        : recordedRMultiple < 0 ? "LOSS" : "BREAK_EVEN";
 
-      if (actualOutcome === "WIN") {
-        statistics.wins++;
-      } else {
-        statistics.losses++;
-      }
+      if (actualOutcome === "WIN") statistics.wins++;
+      else if (actualOutcome === "LOSS") statistics.losses++;
+      else statistics.breakEven++;
 
       trades.push({
 
@@ -461,7 +463,7 @@
 
         exitReason: outcome,
 
-        rMultiple: Number(rMultiple.toFixed(4)),
+        rMultiple: recordedRMultiple,
 
         profitPercent: Number(
           profitPercent.toFixed(4)
@@ -793,7 +795,7 @@
     }
 
     const totalClosed =
-      statistics.wins + statistics.losses;
+      statistics.wins + statistics.losses + statistics.breakEven;
 
     const winRate = totalClosed > 0
       ? statistics.wins / totalClosed * 100
