@@ -35,6 +35,7 @@ jobs:
           node --check out-of-sample.js
           node --check test-out-of-sample.js
           node --check test-performance-report.js
+          node --check generate-test-report.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
