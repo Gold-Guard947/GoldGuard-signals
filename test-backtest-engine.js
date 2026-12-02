@@ -487,7 +487,12 @@
       result.executionCosts.commissionPerLot === 0 &&
       result.executionCosts.commissionCurrency === "USD" &&
       result.executionCosts.commissionMode === "ROUND_TURN" &&
-      result.executionCosts.lots === 0.01
+      result.executionCosts.lots === 0.01 &&
+      result.returnBasis === "RISK_NORMALIZED_FIXED_PERCENT_PER_TRADE" &&
+      result.riskModel.riskPercentPerTrade === 0.5 &&
+      result.riskModel.compounding === true &&
+      result.riskModel.lotSizeUsedForCommissionOnly === true &&
+      result.riskModel.monetaryPnlFromLotSize === false
     );
 
   } catch (error) {
