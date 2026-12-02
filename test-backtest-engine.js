@@ -507,7 +507,7 @@
       version: "NO_LOOKAHEAD_TEST",
       analyze: function (data) {
         const toMs = candle => Date.parse(candle.Timestamp.replace(
-          /^(\\d{4})\\.(\\d{2})\\.(\\d{2}) /,
+          /^(\d{4})\.(\d{2})\.(\d{2}) /,
           "$1-$2-$3T"
         ) + "Z");
         const decisionTime = toMs(data.m5[data.m5.length - 1]) + 5 * 60 * 1000;
