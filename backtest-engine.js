@@ -810,6 +810,21 @@
         ? grossReturnPercent
         : null;
 
+    // Win/loss classification is price-based until commission can
+    // be converted into the account's risk currency. Never label it
+    // as a net win rate when monetary commission remains unconverted.
+    const grossWinRate = Number(winRate.toFixed(2));
+    const netWinRate =
+      totalCommission === 0 && totalClosed > 0
+        ? grossWinRate
+        : null;
+    const performanceStatus =
+      totalCommission === 0
+        ? (totalClosed > 0
+            ? "NET_PERFORMANCE_AVAILABLE"
+            : "INSUFFICIENT_CLOSED_TRADES")
+        : "GROSS_ONLY_COMMISSION_NOT_CONVERTED";
+
     return {
 
       valid: true,
@@ -856,7 +871,11 @@
 
       totalTrades: trades.length,
 
-      winRate: Number(winRate.toFixed(2)),
+      // Backward-compatible alias: winRate is a gross, price-based rate.
+      winRate: grossWinRate,
+      grossWinRate: grossWinRate,
+      netWinRate: netWinRate,
+      performanceStatus: performanceStatus,
 
       grossReturnPercent: grossReturnPercent,
 
