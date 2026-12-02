@@ -32,11 +32,15 @@ jobs:
         run: |
           set -e
 
+          node --check market-data.js
+          node --check test-market-data-v1.3.js
           node --check generate-test-report.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
 
+          test -f market-data.js
+          test -f test-market-data-v1.3.js
           test -f data-adapter.js
           test -f historical-integration.js
           test -f backtest-engine.js
@@ -73,6 +77,7 @@ jobs:
             fi
           }
 
+          run_test "Market Data Integrity V1.3" "market-data-v1.3-test.log" node test-market-data-v1.3.js
           run_test "Historical Integration" "historical-integration-test.log" node test-historical-integration.js
           run_test "Backtest Regression V1.3" "backtest-regression-test.log" node test-backtest-node.js
           run_test "Backtest Engine V1.2" "backtest-v1.2-test.log" node test-backtest-engine.js
