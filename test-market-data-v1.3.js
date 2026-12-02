@@ -59,5 +59,45 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   result = await fetchResult(frames(good), "2026-10-26", "2026-10-27", null);
   assert.equal(result.valid, false, "unverified news flag fails");
 
-  console.log("GoldGuard Market Data V1.3: 8 test groups passed.");
+  // Requested-range boundaries are enforced even when provider data is otherwise valid.
+  result = await fetchResult(frames([candle("2026.10.25 23:59:00")]));
+  assert.equal(result.valid, false, "candles before requested range fail");
+
+  // A missing M5 spread must withhold signal preview, not pass an unqualified setup.
+  const missingSpread = [candle("2026.10.26 00:00:00", { Spread: null })];
+  const context = {
+    URL, console: { log() {} },
+    fetch: async url => ({ ok: true, status: 200, json: async () => ({ data: missingSpread }) }),
+    GoldGuardHistoricalIntegration: { analyze() { throw new Error("must not analyze without M5 spread"); } }
+  };
+  context.window = context;
+  vm.runInNewContext(source, context, { filename: "market-data.js" });
+  const preview = await context.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
+  assert.equal(preview.valid, true);
+  assert.equal(preview.analysis.status, "WAIT");
+  assert.match(preview.analysis.reason, /spread is missing/i);
+  assert.equal(preview.quality.m5SpreadComplete, false);
+
+  // Per-timeframe safe row limits are distinct and explicitly enforced.
+  const tooManyM5 = [];
+  const start = Date.UTC(2026, 9, 1);
+  for (let i = 0; i < 10001; i++) {
+    const d = new Date(start + i * 60000);
+    const stamp = d.getUTCFullYear() + "." + String(d.getUTCMonth()+1).padStart(2,"0") + "." + String(d.getUTCDate()).padStart(2,"0") + " " + String(d.getUTCHours()).padStart(2,"0") + ":" + String(d.getUTCMinutes()).padStart(2,"0") + ":00";
+    tooManyM5.push(candle(stamp));
+  }
+  const limitContext = {
+    URL, console: { log() {} },
+    fetch: async url => {
+      const tf = new URL(url).searchParams.get("tf");
+      return { ok: true, status: 200, json: async () => ({ data: tf === "M5" ? tooManyM5 : [candle("2026.10.01 00:00:00")] }) };
+    }
+  };
+  limitContext.window = limitContext;
+  vm.runInNewContext(source, limitContext, { filename: "market-data.js" });
+  const capped = await limitContext.GoldGuardMarketData.fetchHistorical("2026-10-01", "2026-10-31", false);
+  assert.equal(capped.valid, false);
+  assert.match(capped.reason, /M5 exceeds safe row limit/);
+
+  console.log("GoldGuard Market Data V1.4: 11 test groups passed.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

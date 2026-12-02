@@ -8,6 +8,7 @@
   "use strict";
   const API_URL = "https://www.algospecial.com/api/ohlc.php";
   const TIMEFRAMES = ["H1", "M15", "M5"];
+  const MAX_ROWS = { H1: 1000, M15: 4000, M5: 10000 };
 
   function validCalendarDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -46,9 +47,11 @@
     return n;
   }
 
-  function validateCandles(candles, tf) {
+  function validateCandles(candles, tf, from, to) {
     if (!Array.isArray(candles) || candles.length === 0) throw new Error(tf + " data missing");
-    if (candles.length > 2000) throw new Error(tf + " exceeds preview row limit");
+    if (candles.length > MAX_ROWS[tf]) throw new Error(tf + " exceeds safe row limit of " + MAX_ROWS[tf]);
+    const rangeStart = Date.parse(from + "T00:00:00Z");
+    const rangeEndExclusive = Date.parse(to + "T00:00:00Z") + 86400000;
     const output = [];
     let previous = null;
 
@@ -57,6 +60,7 @@
       if (!c || typeof c !== "object" || Array.isArray(c)) throw new Error(tf + " invalid candle at index " + i);
       const timestampMs = parseTimestamp(c.Timestamp);
       if (timestampMs === null) throw new Error(tf + " invalid timestamp at candle " + i);
+      if (timestampMs < rangeStart || timestampMs >= rangeEndExclusive) throw new Error(tf + " timestamp outside requested date range at candle " + i);
       if (previous !== null && timestampMs <= previous) throw new Error(tf + " timestamps must be unique and strictly chronological");
 
       const prices = {};
@@ -94,7 +98,7 @@
     if (!response || !response.ok) throw new Error(tf + " request failed: HTTP " + (response ? response.status : "unknown"));
     const payload = await response.json();
     if (!payload || !Array.isArray(payload.data)) throw new Error(tf + " invalid API response");
-    return validateCandles(payload.data, tf);
+    return validateCandles(payload.data, tf, from, to);
   }
 
   async function fetchHistorical(from, to, newsBlocked) {
@@ -114,6 +118,7 @@
           duplicateTimestamps: 0,
           missingSpreadCandles,
           missingTickVolumeCandles,
+          m5SpreadComplete: rows[2].every(c => c.Spread !== null),
           spreadPolicy: "MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"
         },
         mode: "HISTORICAL DATA ONLY"
@@ -126,6 +131,19 @@
   async function fetchAndAnalyze(from, to, newsBlocked) {
     const fetched = await fetchHistorical(from, to, newsBlocked);
     if (!fetched.valid) return fetched;
+    if (fetched.data.m5.some(candle => candle.Spread === null)) {
+      return {
+        valid: true,
+        analysis: {
+          status: "WAIT",
+          reason: "M5 historical spread is missing; signal preview withheld until execution costs can be verified",
+          mode: "HISTORICAL DATA ONLY",
+          symbol: fetched.data.symbol
+        },
+        quality: fetched.quality,
+        mode: "HISTORICAL DATA ONLY"
+      };
+    }
     const integration = window.GoldGuardHistoricalIntegration;
     if (!integration || typeof integration.analyze !== "function") {
       return { valid: false, reason: "Historical integration missing", mode: "HISTORICAL DATA ONLY" };
