@@ -1,17 +1,17 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-02T07:57:00.265Z",
-  "commit": "910f057916accba3dd01fcd6976d463b4ecad92a",
-  "workflowRunId": "46836870761",
-  "workflowRunNumber": "64",
+  "generatedAt": "2026-12-02T09:50:41.521Z",
+  "commit": "dea3945d146b7b528f62fc499b2fa6228cb4b7c3",
+  "workflowRunId": "46855065482",
+  "workflowRunNumber": "65",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
-    "passed": 141,
+    "passed": 177,
     "failed": 0,
-    "total": 141,
-    "suitesPassed": 8,
+    "total": 177,
+    "suitesPassed": 12,
     "suitesFailed": 0,
     "suitesIncomplete": 0
   },
@@ -41,9 +41,29 @@
       "name": "Backtest Engine V1.2",
       "log": "backtest-v1.2-test.log",
       "status": "PASSED",
-      "passed": 12,
+      "passed": 15,
       "failed": 0,
-      "total": 12,
+      "total": 15,
+      "error": null
+    },
+    {
+      "id": "performance-report-v1.0",
+      "name": "Historical Performance Report V1.0",
+      "log": "performance-report-test.log",
+      "status": "PASSED",
+      "passed": 7,
+      "failed": 0,
+      "total": 7,
+      "error": null
+    },
+    {
+      "id": "dashboard-backtest-v1.0",
+      "name": "Dashboard Backtest Integration V1.0",
+      "log": "dashboard-backtest-test.log",
+      "status": "PASSED",
+      "passed": 5,
+      "failed": 0,
+      "total": 5,
       "error": null
     },
     {
@@ -81,9 +101,19 @@
       "name": "Execution Cost V1.3",
       "log": "execution-cost-test.log",
       "status": "PASSED",
-      "passed": 20,
+      "passed": 23,
       "failed": 0,
-      "total": 20,
+      "total": 23,
+      "error": null
+    },
+    {
+      "id": "market-data-v1.3",
+      "name": "Market Data Integrity V1.3",
+      "log": "market-data-v1.3-test.log",
+      "status": "PASSED",
+      "passed": 11,
+      "failed": 0,
+      "total": 11,
       "error": null
     },
     {
@@ -94,6 +124,16 @@
       "passed": 34,
       "failed": 0,
       "total": 34,
+      "error": null
+    },
+    {
+      "id": "out-of-sample-v1.0",
+      "name": "Chronological Holdout Validation V1.0",
+      "log": "out-of-sample-test.log",
+      "status": "PASSED",
+      "passed": 7,
+      "failed": 0,
+      "total": 7,
       "error": null
     }
   ]
