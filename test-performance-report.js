@@ -63,6 +63,18 @@ check("Includes open-position entry commission in reconciliation", () => {
   assert.equal(r.netMetricsAvailable, false);
 });
 
+check("Rejects open-position commission in a different currency", () => {
+  const r = report.create(sample({
+    trades: sample().trades.slice(0, 2),
+    totalTrades: 2,
+    statistics: { wins: 1, losses: 1 },
+    openTrade: { entryCommission: 1, commissionCurrency: "EUR" },
+    executionCosts: { commissionTotal: 1, commissionCurrency: "USD" }
+  }));
+  assert.equal(r.valid, false);
+  assert.match(r.reason, /open-trade commission currency/i);
+});
+
 check("Rejects commission totals that do not reconcile", () => {
   const r = report.create(sample({
     executionCosts: { commissionTotal: 2, commissionCurrency: "USD" }
@@ -92,4 +104,4 @@ check("Reports no closed trades without inventing a zero win rate", () => {
 
 console.log("PASSED: " + passed);
 console.log("FAILED: " + (process.exitCode ? 1 : 0));
-console.log("TOTAL: 6");
+console.log("TOTAL: 7");
