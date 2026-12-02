@@ -509,6 +509,35 @@ test("Invalid timeframe data is rejected", function () {
   assert.strictEqual(result.valid, false);
 });
 
+// TEST 20: Missing historical spread is rejected downstream.
+test("Missing M5 spread from the market-data adapter is rejected", function () {
+  const data = makeData([]);
+  data.m5[3].Spread = null;
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, false);
+  assert.ok(result.reason.includes("Historical M5 spread missing or invalid"));
+});
+
+// TEST 21: Undefined historical spread is rejected downstream.
+test("Undefined M5 spread is rejected downstream", function () {
+  const data = makeData([]);
+  delete data.m5[3].Spread;
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, false);
+  assert.ok(result.reason.includes("Historical M5 spread missing or invalid"));
+});
+
+// TEST 22: Commission prevents a misleading net-return figure.
+test("Non-zero commission keeps net return unavailable without currency conversion", function () {
+  const data = makeData([{ direction: "BUY", outcome: "TP" }]);
+  data.executionCosts.commissionPerLot = 7;
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, true);
+  assert.strictEqual(result.netReturnPercent, null);
+  assert.strictEqual(result.executionCosts.commissionIncludedInEquity, false);
+  assert.ok(result.executionCosts.commissionTotal > 0);
+});
+
 // FINAL REPORT.
 
 console.log("\n==================================");
