@@ -127,6 +127,58 @@
     setText("performance-trade-count", backtest.trades.length + " closed trades");
   }
 
+
+  function validateHistoricalQuality(data) {
+    const adapter = window.GoldGuardDataAdapter;
+    const validator = window.GoldGuardHistoricalDataValidatorV20;
+    if (!adapter || typeof adapter.convertCandles !== "function" ||
+        !validator || typeof validator.validate !== "function") {
+      throw new Error("Historical data quality validator is not connected.");
+    }
+    const frames = [
+      { key: "h1", timeframe: "H1" },
+      { key: "m15", timeframe: "M15" },
+      { key: "m5", timeframe: "M5" }
+    ];
+    const results = {};
+    let totalGaps = 0;
+    for (const frame of frames) {
+      const converted = adapter.convertCandles(data[frame.key]);
+      if (!converted || converted.valid !== true || !Array.isArray(converted.candles)) {
+        throw new Error(frame.timeframe + " normalization failed: " +
+          (converted && converted.reason || "invalid normalized candles"));
+      }
+      const result = validator.validate(converted.candles, frame.timeframe, {
+        timezone: "UTC",
+        requireSpread: false,
+        requireTickVolume: false,
+        maxGapChecks: 100000,
+        maxIssues: 5
+      });
+      if (!result || result.valid !== true || result.complete !== true) {
+        throw new Error(frame.timeframe + " quality validation failed or was incomplete: " +
+          (result && result.errors && result.errors[0] ||
+           result && result.warnings && result.warnings[0] || "unknown validation error"));
+      }
+      results[frame.timeframe] = result;
+      totalGaps += result.stats.detectedGaps;
+    }
+    return { timeframes: results, totalGaps, timestampBasis: "UTC ASSUMPTION — PROVIDER TIMEZONE NOT INDEPENDENTLY VERIFIED" };
+  }
+
+  function renderDataQuality(quality) {
+    const panel = element("historical-data-quality");
+    if (!panel) return;
+    const rows = ["H1", "M15", "M5"].map(tf => {
+      const stats = quality.timeframes[tf].stats;
+      return tf + ": " + stats.candleCount + " candles; " +
+        stats.detectedGaps + " missing intervals; " +
+        stats.missingSpread + " missing spreads; " +
+        stats.missingTickVolume + " missing tick-volume values.";
+    });
+    panel.textContent = quality.timestampBasis + ". " + rows.join(" ");
+  }
+
   function connectHistoricalTest() {
     const button = element("run-historical-test");
     const fromInput = element("test-from");
@@ -147,6 +199,11 @@
         status.textContent = "Backtest blocked: acknowledge that the economic news filter is not connected and will be OFF for this historical test.";
         return;
       }
+      const timestampAcknowledgement = element("acknowledge-timestamp-utc");
+      if (!timestampAcknowledgement || timestampAcknowledgement.checked !== true) {
+        status.textContent = "Backtest blocked: acknowledge that provider timestamps are currently interpreted as UTC, but AlgoSpecial's timezone has not been independently verified.";
+        return;
+      }
       let costs;
       try { costs = readCosts(); }
       catch (error) { status.textContent = error.message; return; }
@@ -164,10 +221,20 @@
         const newsBlocked = false;
         const fetched = await marketData.fetchHistorical(from, to, newsBlocked);
         if (!fetched || fetched.valid !== true) throw new Error(fetched && fetched.reason || "Historical data fetch failed.");
+        const dataQuality = validateHistoricalQuality(fetched.data);
+        renderDataQuality(dataQuality);
         if (fetched.data.m5.some(candle => candle.Spread === null)) {
           throw new Error("Backtest blocked: one or more M5 candles have missing historical spread.");
         }
-        status.textContent = "Historical candles validated. Running chronological backtest...";
+        if (dataQuality.totalGaps > 0) {
+          const gapAcknowledgement = element("acknowledge-data-gaps");
+          if (!gapAcknowledgement || gapAcknowledgement.checked !== true) {
+            status.textContent = "Backtest blocked: the validator found " + dataQuality.totalGaps +
+              " missing candle intervals across H1, M15 and M5. Review the data-quality summary, acknowledge that gaps may affect results, then run again.";
+            return;
+          }
+        }
+        status.textContent = "Historical candles passed structural validation. Running chronological backtest...";
         const backtest = engine.run({
           symbol: fetched.data.symbol,
           h1: fetched.data.h1,
@@ -181,8 +248,8 @@
         renderPerformance(report, backtest);
         renderSignal({ status: "WAIT", reason: "Historical backtest completed. This is not a live signal." });
         status.textContent = "Historical backtest completed. " + backtest.totalTrades +
-          " closed trades. Data quality: " + fetched.quality.spreadPolicy +
-          ". News block was OFF for this test. Historical simulation only.";
+          " closed trades. Validator-detected missing intervals: " + dataQuality.totalGaps +
+          ". Timestamp basis: UTC assumption, not independently provider-verified. News block was OFF. Historical simulation only.";
       } catch (error) {
         clearPerformance();
         status.textContent = "Backtest not completed: " + error.message;
