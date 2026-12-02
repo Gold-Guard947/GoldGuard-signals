@@ -226,21 +226,6 @@
         throw new Error(
           "Backtest blocked: AlgoSpecial documents timestamps as broker server time, but the exact UTC offset and daylight-saving rules are not verified. Structural checks completed; timezone-dependent gap and session analysis, and performance backtesting, remain disabled until the provider's server-time rules are confirmed."
         );
-        const backtest = engine.run({
-          symbol: fetched.data.symbol,
-          h1: fetched.data.h1,
-          m15: fetched.data.m15,
-          m5: fetched.data.m5,
-          newsBlocked: newsBlocked,
-          executionCosts: costs
-        });
-        if (!backtest || backtest.valid !== true) throw new Error(backtest && backtest.reason || "Backtest engine rejected the data.");
-        const report = reporter.create(backtest);
-        renderPerformance(report, backtest);
-        renderSignal({ status: "WAIT", reason: "Historical backtest completed. This is not a live signal." });
-        status.textContent = "Historical backtest completed. " + backtest.totalTrades +
-          " closed trades. Validator-detected missing intervals: " + dataQuality.totalGaps +
-          ". Timestamp basis: UTC assumption, not independently provider-verified. News block was OFF. Historical simulation only.";
       } catch (error) {
         clearPerformance();
         status.textContent = "Backtest not completed: " + error.message;
