@@ -55,7 +55,7 @@ check("Includes open-position entry commission in reconciliation", () => {
     trades: sample().trades.slice(0, 2),
     totalTrades: 2,
     statistics: { wins: 1, losses: 1 },
-    openTrade: { entryCommission: 1 },
+    openTrade: { entryCommission: 1, commissionCurrency: "USD" },
     executionCosts: { commissionTotal: 1, commissionCurrency: "USD" }
   }));
   assert.equal(r.valid, true);
