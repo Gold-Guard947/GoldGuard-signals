@@ -76,7 +76,7 @@
     const body = element("performance-trades-body");
     if (body) body.replaceChildren();
     for (const id of [
-      "performance-status", "performance-trades", "performance-win-rate",
+      "performance-status", "performance-trades", "performance-win-rate", "performance-outcomes",
       "performance-expectancy", "performance-factor", "performance-drawdown",
       "performance-return", "performance-commission", "performance-net",
       "performance-explanation", "performance-open-trade", "performance-trade-count"
@@ -93,6 +93,7 @@
     setText("performance-status", report.status.replaceAll("_", " "));
     setText("performance-trades", String(report.closedTrades));
     setText("performance-win-rate", report.grossWinRate === null ? "—" : report.grossWinRate + "% (gross)");
+    setText("performance-outcomes", report.wins + " wins • " + report.losses + " losses • " + report.breakEven + " break-even");
     setText("performance-expectancy", report.grossExpectancyR === null ? "—" : report.grossExpectancyR + "R (gross)");
     setText("performance-factor", report.grossProfitFactor === null ? "—" : report.grossProfitFactor + " (gross)");
     setText("performance-drawdown", report.grossMaxDrawdownPercent === null ? "—" : report.grossMaxDrawdownPercent + "% (gross)");
