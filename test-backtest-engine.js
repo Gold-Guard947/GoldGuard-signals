@@ -532,8 +532,8 @@
     const aligned = engine.run({
       symbol: "XAUUSD",
       h1: makeCandles(60, start, 60 * 60 * 1000),
-      m15: makeCandles(60, start, 15 * 60 * 1000),
-      m5: makeCandles(100, start, 5 * 60 * 1000),
+      m15: makeCandles(240, start, 15 * 60 * 1000),
+      m5: makeCandles(720, start, 5 * 60 * 1000),
       newsBlocked: false,
       executionCosts: makeExecutionCosts()
     });
