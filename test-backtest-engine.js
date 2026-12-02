@@ -499,6 +499,7 @@
 
   }
 
+  // Regression coverage for explicit gross/net performance semantics.
   // Commission-aware performance labels must never imply that
   // gross price outcomes are verified net outcomes.
   try {
