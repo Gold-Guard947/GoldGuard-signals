@@ -8,7 +8,7 @@ const app = fs.readFileSync("app.js", "utf8");
 
 const requiredIds = [
   "cost-point-size", "cost-slippage", "cost-commission", "cost-currency",
-  "cost-mode", "cost-lots", "run-historical-test", "performance-results",
+  "cost-mode", "cost-lots", "acknowledge-news-off", "run-historical-test", "performance-results",
   "performance-status", "performance-trades-body", "historical-test-status"
 ];
 for (const id of requiredIds) {
@@ -35,6 +35,7 @@ function node(id, value) {
   return n;
 }
 node("run-historical-test");
+node("acknowledge-news-off").checked = false;
 node("test-from", "2026-10-26");
 node("test-to", "2026-10-30");
 node("historical-test-status");
@@ -102,13 +103,18 @@ const context = {
 vm.runInNewContext(app, context, {filename:"app.js"});
 (async () => {
   await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 1, "Dashboard should run the backtest engine");
+  assert.equal(engineCalls, 0, "Backtest must be blocked until news-off status is acknowledged");
+  assert.match(nodes.get("historical-test-status").textContent, /Backtest blocked: acknowledge/);
+  nodes.get("acknowledge-news-off").checked = true;
+  await nodes.get("run-historical-test").handlers.click();
+  assert.equal(engineCalls, 1, "Dashboard should run the backtest engine after explicit acknowledgement");
   assert.equal(capturedCosts.pointSize, 0.01);
   assert.equal(capturedCosts.lots, 0.01);
   assert.equal(nodes.get("performance-results").hidden, false);
   assert.equal(nodes.get("performance-trades-body").children.length, 1);
   assert.match(nodes.get("historical-test-status").textContent, /Historical backtest completed/);
   assert.equal(signal.textContent, "WAIT", "Historical backtest must not be presented as a live signal");
+  console.log("PASS: Dashboard requires explicit acknowledgement that news blocking is OFF");
   console.log("PASS: Dashboard runs backtest with explicit costs and renders its trade ledger");
 
   // A failed or invalid subsequent report must never leave the previous
@@ -124,7 +130,7 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.match(nodes.get("historical-test-status").textContent, /Backtest not completed/,
     "Invalid report must not be described as completed");
   console.log("PASS: Invalid report cannot leave stale results or a false completion status");
-  console.log("PASSED: 4");
+  console.log("PASSED: 5");
   console.log("FAILED: 0");
 })().catch(error => {
   console.error(error);
