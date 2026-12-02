@@ -1,307 +1,197 @@
 /*
+ GOLDGUARD DASHBOARD CONNECTION V1.4
 
- GOLDGUARD DASHBOARD CONNECTION V1.3
-
- Historical market data connection.
-
- Historical Data Test button.
-
- News Block OFF for controlled research.
-
- Historical data only.
-
- No live trading.
-
- No trade execution.
-
+ Historical market-data and backtest connection.
+ Explicit execution-cost inputs are required before a backtest.
+ Historical data only. No live trading or trade execution.
 */
-
 (function () {
-
   "use strict";
 
   function formatPrice(value) {
-
-    return Number.isFinite(value)
-
-      ? value.toFixed(2)
-
-      : "Not set";
-
+    return Number.isFinite(value) ? value.toFixed(2) : "Not set";
+  }
+  function element(id) { return document.getElementById(id); }
+  function setText(id, value) {
+    const node = element(id);
+    if (node) node.textContent = value;
+  }
+  function renderSignal(response) {
+    const result = response && (response.result || response);
+    if (!result) return;
+    const signal = document.querySelector(".wait");
+    const reason = document.querySelector(".wait + .sub");
+    const metrics = document.querySelectorAll(".grid .metric strong");
+    if (!signal || !reason || metrics.length < 4) return;
+    signal.textContent = result.status || "WAIT";
+    reason.textContent = result.status === "WAIT"
+      ? result.reason || response.reason || "No verified setup"
+      : "Historical analysis only. Not a live signal.";
+    metrics[0].textContent = formatPrice(result.entry);
+    metrics[1].textContent = formatPrice(result.stopLoss);
+    metrics[2].textContent = formatPrice(result.takeProfit);
+    metrics[3].textContent = Number.isFinite(result.riskPercent)
+      ? result.riskPercent + "% maximum" : "0.5% maximum";
   }
 
-  function render(response) {
-
-    const result = response.result || response;
-
-    const signal = document.querySelector(".wait");
-
-    const reason = document.querySelector(".wait + .sub");
-
-    const metrics = document.querySelectorAll(
-
-      ".grid .metric strong"
-
-    );
-
-    if (!signal || !reason || metrics.length < 4) {
-
-      return;
-
+  function readCosts() {
+    const values = {
+      pointSize: Number(element("cost-point-size").value),
+      spreadPoints: 0,
+      slippagePoints: Number(element("cost-slippage").value),
+      commissionPerLot: Number(element("cost-commission").value),
+      commissionCurrency: element("cost-currency").value.trim(),
+      commissionMode: element("cost-mode").value,
+      lots: Number(element("cost-lots").value),
+      broker: "Exness",
+      account: "Standard",
+      symbol: "XAUUSD"
+    };
+    const required = ["pointSize", "slippagePoints", "commissionPerLot", "lots"];
+    for (const key of required) {
+      if (element("cost-" + ({
+        pointSize: "point-size",
+        slippagePoints: "slippage",
+        commissionPerLot: "commission",
+        lots: "lots"
+      })[key]).value.trim() === "") {
+        throw new Error("Complete all execution-cost fields before running the backtest.");
+      }
+      if (!Number.isFinite(values[key])) throw new Error("Invalid execution-cost value: " + key);
     }
+    if (values.pointSize <= 0 || values.slippagePoints < 0 ||
+        values.commissionPerLot < 0 || values.lots <= 0) {
+      throw new Error("Point size and lots must be above zero. Slippage and commission cannot be negative.");
+    }
+    if (!values.commissionCurrency) throw new Error("Commission currency is required.");
+    if (!["PER_SIDE", "ROUND_TURN"].includes(values.commissionMode)) {
+      throw new Error("Select a valid commission mode.");
+    }
+    return values;
+  }
 
-    signal.textContent = result.status || "WAIT";
-
-    reason.textContent =
-
-      result.status === "WAIT"
-
-        ? result.reason || response.reason || "No verified setup"
-
-        : "Historical analysis only. Not a live signal.";
-
-    metrics[0].textContent = formatPrice(result.entry);
-
-    metrics[1].textContent = formatPrice(result.stopLoss);
-
-    metrics[2].textContent = formatPrice(result.takeProfit);
-
-    metrics[3].textContent =
-
-      Number.isFinite(result.riskPercent)
-
-        ? result.riskPercent + "% maximum"
-
-        : "0.5% maximum";
-
+  function renderPerformance(report, backtest) {
+    const panel = element("performance-results");
+    if (!panel) return;
+    panel.hidden = false;
+    if (!report || report.valid !== true) {
+      setText("performance-status", "REPORT INVALID");
+      setText("performance-explanation", report && report.reason || "Performance report could not be validated.");
+      return;
+    }
+    setText("performance-status", report.status.replaceAll("_", " "));
+    setText("performance-trades", String(report.closedTrades));
+    setText("performance-win-rate", report.grossWinRate === null ? "—" : report.grossWinRate + "% (gross)");
+    setText("performance-expectancy", report.grossExpectancyR === null ? "—" : report.grossExpectancyR + "R (gross)");
+    setText("performance-factor", report.grossProfitFactor === null ? "—" : report.grossProfitFactor + " (gross)");
+    setText("performance-drawdown", report.grossMaxDrawdownPercent === null ? "—" : report.grossMaxDrawdownPercent + "% (gross)");
+    setText("performance-return", report.grossReturnPercent === null ? "—" : report.grossReturnPercent + "% (gross)");
+    setText("performance-commission", report.commission.total + " " + report.commission.currency);
+    setText("performance-net", report.netMetricsAvailable
+      ? "Net metrics available only under zero monetary commission in this model."
+      : "NET METRICS WITHHELD — commission has not been converted into account currency.");
+    setText("performance-explanation", report.explanation);
+    setText("performance-open-trade", backtest.openTrade
+      ? "One position remains open at the end of the historical window; it is excluded from closed-trade statistics."
+      : "No open position remains at the end of this historical window.");
+    const body = element("performance-trades-body");
+    body.replaceChildren();
+    for (const trade of backtest.trades) {
+      const row = document.createElement("tr");
+      const cells = [
+        trade.direction, trade.entryTime, trade.exitTime, trade.outcome,
+        Number(trade.rMultiple).toFixed(2) + "R",
+        Number(trade.entry).toFixed(2),
+        Number(trade.exitPrice).toFixed(2),
+        Number(trade.totalCommission).toFixed(4) + " " + trade.commissionCurrency
+      ];
+      for (const value of cells) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      }
+      body.appendChild(row);
+    }
+    setText("performance-trade-count", backtest.trades.length + " closed trades");
   }
 
   function connectHistoricalTest() {
-
-    const button = document.getElementById(
-
-      "run-historical-test"
-
-    );
-
-    const fromInput = document.getElementById("test-from");
-
-    const toInput = document.getElementById("test-to");
-
-    const status = document.getElementById(
-
-      "historical-test-status"
-
-    );
-
+    const button = element("run-historical-test");
+    const fromInput = element("test-from");
+    const toInput = element("test-to");
+    const status = element("historical-test-status");
     if (!button || !fromInput || !toInput || !status) {
-
       console.error("Historical test panel elements missing.");
-
       return;
-
     }
-
     button.addEventListener("click", async function () {
-
       const from = fromInput.value;
-
       const to = toInput.value;
-
-      if (!from || !to) {
-
-        status.textContent = "Please select both dates.";
-
-        return;
-
-      }
-
-      if (to < from) {
-
-        status.textContent = "End date must be after start date.";
-
-        return;
-
-      }
-
+      if (!from || !to) { status.textContent = "Please select both dates."; return; }
+      if (to < from) { status.textContent = "End date must be after start date."; return; }
+      let costs;
+      try { costs = readCosts(); }
+      catch (error) { status.textContent = error.message; return; }
       button.disabled = true;
-
-      status.textContent =
-
-        "Loading historical H1, M15 and M5 data...";
-
+      status.textContent = "Fetching and validating historical H1, M15 and M5 candles...";
       try {
-
-        const newsBlocked = false;
-
-        const response =
-
-          await window.GoldGuardDashboard.loadHistorical(
-
-            from,
-
-            to,
-
-            newsBlocked
-
-          );
-
-        if (!response || !response.valid) {
-
-          status.textContent =
-
-            "Test failed: " +
-
-            (response && response.reason
-
-              ? response.reason
-
-              : "Unknown error");
-
-          return;
-
+        const marketData = window.GoldGuardMarketData;
+        const engine = window.GoldGuardBacktest;
+        const reporter = window.GoldGuardPerformanceReport;
+        if (!marketData || typeof marketData.fetchHistorical !== "function" ||
+            !engine || typeof engine.run !== "function" ||
+            !reporter || typeof reporter.create !== "function") {
+          throw new Error("Historical backtest components are not all connected.");
         }
-
-        const analysis = response.analysis;
-
-        const result =
-
-          analysis && analysis.result
-
-            ? analysis.result
-
-            : analysis;
-
-        const signalStatus =
-
-          result && result.status
-
-            ? result.status
-
-            : "WAIT";
-
-        const reason =
-
-          result && result.reason
-
-            ? result.reason
-
-            : "No additional analysis reason provided.";
-
-        status.textContent =
-
-          "Historical test completed. Engine status: " +
-
-          signalStatus +
-
-          ". " +
-
-          reason +
-
-          ". News block: " +
-
-          (newsBlocked ? "ON" : "OFF") +
-
-          ". Historical data only; not a live signal.";
-
+        const newsBlocked = false;
+        const fetched = await marketData.fetchHistorical(from, to, newsBlocked);
+        if (!fetched || fetched.valid !== true) throw new Error(fetched && fetched.reason || "Historical data fetch failed.");
+        if (fetched.data.m5.some(candle => candle.Spread === null)) {
+          throw new Error("Backtest blocked: one or more M5 candles have missing historical spread.");
+        }
+        status.textContent = "Historical candles validated. Running chronological backtest...";
+        const backtest = engine.run({
+          symbol: fetched.data.symbol,
+          h1: fetched.data.h1,
+          m15: fetched.data.m15,
+          m5: fetched.data.m5,
+          newsBlocked: newsBlocked,
+          executionCosts: costs
+        });
+        if (!backtest || backtest.valid !== true) throw new Error(backtest && backtest.reason || "Backtest engine rejected the data.");
+        const report = reporter.create(backtest);
+        renderPerformance(report, backtest);
+        renderSignal({ status: "WAIT", reason: "Historical backtest completed. This is not a live signal." });
+        status.textContent = "Historical backtest completed. " + backtest.totalTrades +
+          " closed trades. Data quality: " + fetched.quality.spreadPolicy +
+          ". News block was OFF for this test. Historical simulation only.";
       } catch (error) {
-
-        status.textContent =
-
-          "Test error: " + error.message;
-
+        status.textContent = "Backtest not completed: " + error.message;
       } finally {
-
         button.disabled = false;
-
       }
-
     });
-
   }
 
   function start() {
-
     if (!window.GoldGuardHistoricalIntegration) {
-
       console.error("Historical Integration missing.");
-
       return;
-
     }
-
     window.GoldGuardDashboard = {
-
       update: function (data) {
-
-        const response =
-
-          window.GoldGuardHistoricalIntegration.analyze(data);
-
-        render(response);
-
+        const response = window.GoldGuardHistoricalIntegration.analyze(data);
+        renderSignal(response);
         return response;
-
-      },
-
-      loadHistorical: async function (from, to, newsBlocked) {
-
-        const marketData = window.GoldGuardMarketData;
-
-        if (!marketData) {
-
-          return {
-
-            valid: false,
-
-            reason: "Market data module missing"
-
-          };
-
-        }
-
-        const response =
-
-          await marketData.fetchAndAnalyze(
-
-            from,
-
-            to,
-
-            newsBlocked
-
-          );
-
-        if (!response.valid) {
-
-          return response;
-
-        }
-
-        render(response.analysis);
-
-        return response;
-
       }
-
     };
-
     connectHistoricalTest();
-
     window.GoldGuardDashboard.update({});
-
-    console.log("GoldGuard Dashboard V1.3 connected.");
-
+    console.log("GoldGuard Dashboard V1.4 connected.");
   }
-
   if (document.readyState === "loading") {
-
     document.addEventListener("DOMContentLoaded", start);
-
   } else {
-
     start();
-
   }
-
 })();
