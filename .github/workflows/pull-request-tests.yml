@@ -131,7 +131,7 @@ jobs:
             fi
           }
 
-          run_test "Market Data Integrity V1.3" node test-market-data-v1.3.js
+          run_test "Market Data Quality Gates V1.4" node test-market-data-v1.3.js
           run_test "Historical Integration V1.2" node test-historical-integration.js
           run_test "Backtest Regression V1.3" node test-backtest-node.js
           run_test "Backtest Engine V1.2" node test-backtest-engine.js
