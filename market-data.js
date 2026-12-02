@@ -8,6 +8,7 @@
   "use strict";
   const API_URL = "https://www.algospecial.com/api/ohlc.php";
   const TIMEFRAMES = ["H1", "M15", "M5"];
+  const MAX_ROWS = { H1: 800, M15: 3200, M5: 9500 };
 
   function validCalendarDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -48,7 +49,7 @@
 
   function validateCandles(candles, tf) {
     if (!Array.isArray(candles) || candles.length === 0) throw new Error(tf + " data missing");
-    if (candles.length > 2000) throw new Error(tf + " exceeds preview row limit");
+    if (candles.length > MAX_ROWS[tf]) throw new Error(tf + " exceeds safe row limit of " + MAX_ROWS[tf]);
     const output = [];
     let previous = null;
 
@@ -130,7 +131,31 @@
     if (!integration || typeof integration.analyze !== "function") {
       return { valid: false, reason: "Historical integration missing", mode: "HISTORICAL DATA ONLY" };
     }
-    return { valid: true, analysis: integration.analyze(fetched.data), quality: fetched.quality, mode: "HISTORICAL DATA ONLY" };
+    const candidateAnalysis = integration.analyze(fetched.data);
+    const missingM5Spread = fetched.data.m5.some(candle => candle.Spread === null);
+    if (missingM5Spread) {
+      return {
+        valid: true,
+        analysis: {
+          status: "WAIT",
+          reason: "Historical M5 spread is missing; execution-cost readiness cannot be verified."
+        },
+        candidateAnalysis,
+        executionReadiness: {
+          ready: false,
+          reason: "One or more M5 candles have missing historical spread."
+        },
+        quality: fetched.quality,
+        mode: "HISTORICAL DATA ONLY"
+      };
+    }
+    return {
+      valid: true,
+      analysis: candidateAnalysis,
+      executionReadiness: { ready: true, reason: "M5 spread is present; cost configuration still requires separate validation." },
+      quality: fetched.quality,
+      mode: "HISTORICAL DATA ONLY"
+    };
   }
 
   window.GoldGuardMarketData = Object.freeze({
