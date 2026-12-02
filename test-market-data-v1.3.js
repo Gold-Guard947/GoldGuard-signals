@@ -37,6 +37,10 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(result.data.m5[0].TickVolume, null, "missing volume remains null");
   assert.equal(result.quality.missingSpreadCandles, 3);
 
+  result = await fetchResult(frames([candle("2026.10.26 00:00:00", { Spread: " " })]));
+  assert.equal(result.valid, true);
+  assert.equal(result.data.m5[0].Spread, null, "blank spread remains missing, not zero");
+
   result = await fetchResult(frames([candle("2026.10.26 00:00:00"), candle("2026.10.26 00:00:00")]));
   assert.equal(result.valid, false, "duplicate timestamps fail");
 
