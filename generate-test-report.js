@@ -43,6 +43,16 @@ const SUITES = [
     log: "backtest-v1.2-test.log"
   },
   {
+    id: "performance-report-v1.0",
+    name: "Historical Performance Report V1.0",
+    log: "performance-report-test.log"
+  },
+  {
+    id: "dashboard-backtest-v1.0",
+    name: "Dashboard Backtest Integration V1.0",
+    log: "dashboard-backtest-test.log"
+  },
+  {
     id: "backtest-advanced",
     name: "Advanced Backtest V1.2",
     log: "backtest-advanced-test.log"
