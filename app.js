@@ -70,15 +70,26 @@
     return values;
   }
 
+  function clearPerformance() {
+    const panel = element("performance-results");
+    if (panel) panel.hidden = true;
+    const body = element("performance-trades-body");
+    if (body) body.replaceChildren();
+    for (const id of [
+      "performance-status", "performance-trades", "performance-win-rate",
+      "performance-expectancy", "performance-factor", "performance-drawdown",
+      "performance-return", "performance-commission", "performance-net",
+      "performance-explanation", "performance-open-trade", "performance-trade-count"
+    ]) setText(id, "");
+  }
+
   function renderPerformance(report, backtest) {
     const panel = element("performance-results");
-    if (!panel) return;
-    panel.hidden = false;
-    if (!report || report.valid !== true) {
-      setText("performance-status", "REPORT INVALID");
-      setText("performance-explanation", report && report.reason || "Performance report could not be validated.");
-      return;
+    if (!panel) throw new Error("Performance report panel is missing.");
+    if (!report || report.valid !== true || typeof report.status !== "string") {
+      throw new Error(report && report.reason || "Performance report could not be validated.");
     }
+    panel.hidden = false;
     setText("performance-status", report.status.replaceAll("_", " "));
     setText("performance-trades", String(report.closedTrades));
     setText("performance-win-rate", report.grossWinRate === null ? "—" : report.grossWinRate + "% (gross)");
@@ -125,6 +136,7 @@
       return;
     }
     button.addEventListener("click", async function () {
+      clearPerformance();
       const from = fromInput.value;
       const to = toInput.value;
       if (!from || !to) { status.textContent = "Please select both dates."; return; }
@@ -166,6 +178,7 @@
           " closed trades. Data quality: " + fetched.quality.spreadPolicy +
           ". News block was OFF for this test. Historical simulation only.";
       } catch (error) {
+        clearPerformance();
         status.textContent = "Backtest not completed: " + error.message;
       } finally {
         button.disabled = false;
