@@ -29,6 +29,8 @@ jobs:
           node --check market-data.js
           node --check test-market-data-v1.3.js
           node --check test-backtest-engine.js
+          node --check app.js
+          node --check test-dashboard-backtest.js
           node --check performance-report.js
           node --check test-performance-report.js
           node --check historical-data-validator-v2.0.js
@@ -41,6 +43,7 @@ jobs:
           test -f historical-integration.js
           test -f backtest-engine.js
           test -f performance-report.js
+          test -f test-dashboard-backtest.js
           test -f test-performance-report.js
           test -f execution-cost.js
           test -f historical-data-validator-v2.0.js
@@ -109,6 +112,9 @@ jobs:
 
           console.log("Dashboard scripts valid; report reconciles: " + passed + " passed, " + failed + " failed, " + total + " total across " + report.suites.length + " suites.");
           NODE
+
+      - name: Run dashboard backtest integration tests
+        run: node test-dashboard-backtest.js
 
       - name: Run all GoldGuard test suites
         run: |
