@@ -88,7 +88,10 @@
       ledgerCommission += openCommission;
     }
 
-    if (Math.abs(ledgerCommission - costs.commissionTotal) > 1e-7) {
+    // Each closed trade stores its combined commission rounded to
+    // eight decimal places; allow only the accumulated rounding bound.
+    const commissionTolerance = 1e-8 + trades.length * 5e-9;
+    if (Math.abs(ledgerCommission - costs.commissionTotal) > commissionTolerance) {
       return invalid("Trade ledger commission does not reconcile with the backtest total.");
     }
 
