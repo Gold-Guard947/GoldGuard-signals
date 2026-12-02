@@ -480,6 +480,21 @@
       result.assumptions.length > 0
     );
 
+    test(
+      "Simulation records the exact execution-cost assumptions",
+      result.executionCosts.spreadMode === "HISTORICAL_M5_CANDLE_OVERRIDE" &&
+      result.executionCosts.pointSize === 0.01 &&
+      result.executionCosts.commissionPerLot === 0 &&
+      result.executionCosts.commissionCurrency === "USD" &&
+      result.executionCosts.commissionMode === "ROUND_TURN" &&
+      result.executionCosts.lots === 0.01 &&
+      result.returnBasis === "RISK_NORMALIZED_FIXED_PERCENT_PER_TRADE" &&
+      result.riskModel.riskPercentPerTrade === 0.5 &&
+      result.riskModel.compounding === true &&
+      result.riskModel.lotSizeUsedForCommissionOnly === true &&
+      result.riskModel.monetaryPnlFromLotSize === false
+    );
+
   } catch (error) {
 
     test(
@@ -497,6 +512,113 @@
     window.GoldGuardHistoricalIntegration =
       originalIntegration;
 
+  }
+
+  // Regression coverage for explicit gross/net performance semantics.
+  // Commission-aware performance labels must never imply that
+  // gross price outcomes are verified net outcomes.
+  try {
+    const commissionCosts = makeExecutionCosts();
+    commissionCosts.commissionMode = "PER_SIDE";
+    commissionCosts.commissionPerLot = 1;
+
+    let commissionSignalIssued = false;
+    window.GoldGuardHistoricalIntegration = {
+      version: "COMMISSION_REPORTING_TEST",
+      analyze: function () {
+        if (commissionSignalIssued) {
+          return { status: "WAIT", result: { status: "WAIT" } };
+        }
+        commissionSignalIssued = true;
+        return {
+          status: "BUY",
+          result: {
+            status: "BUY",
+            entry: 4000,
+            stopLoss: 3990,
+            takeProfit: 4020
+          }
+        };
+      }
+    };
+
+    const start = Date.UTC(2026, 0, 1);
+    const commissionResult = engine.run({
+      symbol: "XAUUSD",
+      h1: makeCandles(60, start, 60 * 60 * 1000),
+      m15: makeCandles(240, start, 15 * 60 * 1000),
+      m5: makeCandles(720, start, 5 * 60 * 1000),
+      newsBlocked: false,
+      executionCosts: commissionCosts
+    });
+
+    test(
+      "Unconverted commission marks performance as gross-only",
+      commissionResult.valid === true &&
+      commissionResult.executionCosts.commissionTotal > 0 &&
+      commissionResult.performanceStatus === "GROSS_ONLY_COMMISSION_NOT_CONVERTED" &&
+      commissionResult.netReturnPercent === null &&
+      commissionResult.netWinRate === null &&
+      Number.isFinite(commissionResult.grossWinRate) &&
+      commissionResult.winRate === commissionResult.grossWinRate &&
+      commissionResult.openTrade !== null &&
+      commissionResult.openTrade.commissionCurrency === commissionResult.executionCosts.commissionCurrency &&
+      commissionResult.openTrade.entryCommission > 0
+    );
+  } catch (error) {
+    test("Unconverted commission marks performance as gross-only", false);
+    console.error("Commission reporting regression error:", error);
+  } finally {
+    window.GoldGuardHistoricalIntegration = originalIntegration;
+  }
+
+  // Explicit no-lookahead regression: every candle supplied to a
+  // signal decision must have fully closed by that M5 decision time.
+  try {
+    let alignmentChecks = 0;
+    window.GoldGuardHistoricalIntegration = {
+      version: "NO_LOOKAHEAD_TEST",
+      analyze: function (data) {
+        const toMs = candle => Date.parse(candle.Timestamp.replace(
+          /^(\d{4})\.(\d{2})\.(\d{2}) /,
+          "$1-$2-$3T"
+        ) + "Z");
+        const decisionTime = toMs(data.m5[data.m5.length - 1]) + 5 * 60 * 1000;
+        const frames = [
+          { name: "H1", candles: data.h1, duration: 60 * 60 * 1000 },
+          { name: "M15", candles: data.m15, duration: 15 * 60 * 1000 },
+          { name: "M5", candles: data.m5, duration: 5 * 60 * 1000 }
+        ];
+        const allClosed = frames.every(frame =>
+          frame.candles.every(candle => {
+            const candleTime = toMs(candle);
+            return Number.isFinite(candleTime) &&
+              candleTime + frame.duration <= decisionTime;
+          })
+        );
+        if (allClosed) alignmentChecks++;
+        return { status: "WAIT", result: { status: "WAIT" } };
+      }
+    };
+
+    const start = Date.UTC(2026, 0, 1);
+    const aligned = engine.run({
+      symbol: "XAUUSD",
+      h1: makeCandles(60, start, 60 * 60 * 1000),
+      m15: makeCandles(240, start, 15 * 60 * 1000),
+      m5: makeCandles(720, start, 5 * 60 * 1000),
+      newsBlocked: false,
+      executionCosts: makeExecutionCosts()
+    });
+    test(
+      "No-lookahead: only fully closed H1/M15/M5 candles reach signal analysis",
+      aligned.valid === true && alignmentChecks > 0
+    );
+  } catch (error) {
+    test("No-lookahead: only fully closed H1/M15/M5 candles reach signal analysis", false);
+    console.error("No-lookahead regression error:", error);
+  } finally {
+    window.GoldGuardHistoricalIntegration = originalIntegration;
   }
 
   // Print results

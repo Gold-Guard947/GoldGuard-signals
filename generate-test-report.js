@@ -43,6 +43,16 @@ const SUITES = [
     log: "backtest-v1.2-test.log"
   },
   {
+    id: "performance-report-v1.0",
+    name: "Historical Performance Report V1.0",
+    log: "performance-report-test.log"
+  },
+  {
+    id: "dashboard-backtest-v1.0",
+    name: "Dashboard Backtest Integration V1.0",
+    log: "dashboard-backtest-test.log"
+  },
+  {
     id: "backtest-advanced",
     name: "Advanced Backtest V1.2",
     log: "backtest-advanced-test.log"
@@ -63,10 +73,20 @@ const SUITES = [
     log: "execution-cost-test.log"
   },
   {
+    id: "market-data-v1.3",
+    name: "Market Data Integrity V1.3",
+    log: "market-data-v1.3-test.log"
+  },
+  {
     id: "historical-validator-v2.0",
     name: "Historical Data Validator V2.0",
     log: "historical-validator-v2.0-test.log",
     type: "historical-validator"
+  },
+  {
+    id: "out-of-sample-v1.0",
+    name: "Chronological Holdout Validation V1.0",
+    log: "out-of-sample-test.log"
   }
 ];
 

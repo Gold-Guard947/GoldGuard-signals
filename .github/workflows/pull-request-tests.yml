@@ -28,6 +28,14 @@ jobs:
 
           node --check market-data.js
           node --check test-market-data-v1.3.js
+          node --check test-backtest-engine.js
+          node --check app.js
+          node --check test-dashboard-backtest.js
+          node --check performance-report.js
+          node --check out-of-sample.js
+          node --check test-out-of-sample.js
+          node --check test-performance-report.js
+          node --check generate-test-report.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
@@ -37,6 +45,11 @@ jobs:
           test -f data-adapter.js
           test -f historical-integration.js
           test -f backtest-engine.js
+          test -f performance-report.js
+          test -f out-of-sample.js
+          test -f test-out-of-sample.js
+          test -f test-dashboard-backtest.js
+          test -f test-performance-report.js
           test -f execution-cost.js
           test -f historical-data-validator-v2.0.js
           test -f test-historical-data-validator-v2.0.js
@@ -105,6 +118,9 @@ jobs:
           console.log("Dashboard scripts valid; report reconciles: " + passed + " passed, " + failed + " failed, " + total + " total across " + report.suites.length + " suites.");
           NODE
 
+      - name: Run dashboard backtest integration tests
+        run: node test-dashboard-backtest.js
+
       - name: Run all GoldGuard test suites
         run: |
           set +e
@@ -135,6 +151,8 @@ jobs:
           run_test "Historical Integration V1.2" node test-historical-integration.js
           run_test "Backtest Regression V1.3" node test-backtest-node.js
           run_test "Backtest Engine V1.2" node test-backtest-engine.js
+          run_test "Historical Performance Report V1.0" node test-performance-report.js
+          run_test "Out-of-Sample Windows V1.0" node test-out-of-sample.js
           run_test "Advanced Backtest V1.2" node test-backtest-advanced.js
           run_test "End-to-End Tests" node test-end-to-end.js
           run_test "Full Backtest Integration" node test-full-backtest-integration.js

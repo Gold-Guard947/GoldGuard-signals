@@ -670,7 +670,9 @@
 
         entrySlippagePrice: entryExecution.slippageCost,
 
-        entryCommission: entryCommission
+        entryCommission: entryCommission,
+
+        commissionCurrency: costConfig.commissionCurrency
 
       };
 
@@ -810,6 +812,21 @@
         ? grossReturnPercent
         : null;
 
+    // Win/loss classification is price-based until commission can
+    // be converted into the account's risk currency. Never label it
+    // as a net win rate when monetary commission remains unconverted.
+    const grossWinRate = Number(winRate.toFixed(2));
+    const netWinRate =
+      totalCommission === 0 && totalClosed > 0
+        ? grossWinRate
+        : null;
+    const performanceStatus =
+      totalCommission === 0
+        ? (totalClosed > 0
+            ? "NET_PERFORMANCE_AVAILABLE"
+            : "INSUFFICIENT_CLOSED_TRADES")
+        : "GROSS_ONLY_COMMISSION_NOT_CONVERTED";
+
     return {
 
       valid: true,
@@ -834,9 +851,19 @@
 
         enabled: true,
 
+        broker: costConfig.broker || null,
+
+        account: costConfig.account || null,
+
+        symbol: data.symbol || "XAUUSD",
+
         pointSize: pointSize,
 
+        spreadMode: "HISTORICAL_M5_CANDLE_OVERRIDE",
+
         slippagePoints: costConfig.slippagePoints,
+
+        commissionPerLot: costConfig.commissionPerLot,
 
         commissionMode: costConfig.commissionMode,
 
@@ -856,7 +883,11 @@
 
       totalTrades: trades.length,
 
-      winRate: Number(winRate.toFixed(2)),
+      // Backward-compatible alias: winRate is a gross, price-based rate.
+      winRate: grossWinRate,
+      grossWinRate: grossWinRate,
+      netWinRate: netWinRate,
+      performanceStatus: performanceStatus,
 
       grossReturnPercent: grossReturnPercent,
 
@@ -869,6 +900,15 @@
       startingEquity: 100,
 
       endingEquity: Number(equity.toFixed(4)),
+
+      returnBasis: "RISK_NORMALIZED_FIXED_PERCENT_PER_TRADE",
+
+      riskModel: {
+        riskPercentPerTrade: RISK_PERCENT,
+        compounding: true,
+        lotSizeUsedForCommissionOnly: true,
+        monetaryPnlFromLotSize: false
+      },
 
       trades: trades,
 
@@ -907,6 +947,8 @@
         "Favourable take-profit gaps do not improve the TP fill.",
 
         "Stop loss is prioritised if both intrabar exit levels are touched.",
+
+        "Equity returns are risk-normalized using the fixed configured risk percentage per trade; lot size is used for commission calculation only and does not calculate monetary P&L.",
 
         "Commission is reported separately and is not deducted from equity without monetary conversion inputs.",
 

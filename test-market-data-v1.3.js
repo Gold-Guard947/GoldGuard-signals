@@ -13,7 +13,7 @@ function candle(timestamp, overrides = {}) {
 }
 function frames(rows) { return { H1: rows, M15: rows, M5: rows }; }
 
-async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = false) {
+async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = false, analyze = false) {
   const context = {
     URL, console: { log() {} },
     fetch: async url => {
@@ -22,6 +22,7 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
     }
   };
   context.window = context;
+  if (analyze) context.GoldGuardHistoricalIntegration = { analyze: () => ({ status: "BUY", reason: "test candidate" }) };
   vm.runInNewContext(source, context, { filename: "market-data.js" });
   return context.GoldGuardMarketData.fetchHistorical(from, to, news);
 }
@@ -59,5 +60,33 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   result = await fetchResult(frames(good), "2026-10-26", "2026-10-27", null);
   assert.equal(result.valid, false, "unverified news flag fails");
 
-  console.log("GoldGuard Market Data V1.3: 8 test groups passed.");
+  const missing = [candle("2026.10.26 00:00:00", { Spread: null })];
+  const guardContext = {
+    URL,
+    console: { log() {} },
+    fetch: async url => {
+      const tf = new URL(url).searchParams.get("tf");
+      return { ok: true, status: 200, json: async () => ({ data: [candle("2026.10.26 00:00:00", tf === "M5" ? { Spread: null } : {})] }) };
+    }
+  };
+  guardContext.window = guardContext;
+  guardContext.GoldGuardHistoricalIntegration = { analyze: () => ({ status: "BUY", reason: "test candidate" }) };
+  vm.runInNewContext(source, guardContext, { filename: "market-data.js" });
+  const preview = await guardContext.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
+  assert.equal(preview.analysis.status, "WAIT", "missing M5 spread must suppress BUY preview");
+  assert.equal(preview.executionReadiness.ready, false);
+  assert.equal(preview.candidateAnalysis.status, "BUY", "candidate retained for diagnostics");
+
+  const many = Array.from({ length: 8929 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 9, 26, 0, i * 5));
+    const pad = n => String(n).padStart(2, "0");
+    const timestamp = d.getUTCFullYear() + "." + pad(d.getUTCMonth() + 1) + "." + pad(d.getUTCDate()) + " " +
+      pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds());
+    return candle(timestamp);
+  });
+  const limited = await fetchResult({ H1: good, M15: good, M5: many });
+  assert.equal(limited.valid, false, "M5 safe row ceiling must be enforced");
+  console.log("PASSED: 11");
+  console.log("FAILED: 0");
+  console.log("TOTAL: 11");
 })().catch(error => { console.error(error); process.exitCode = 1; });

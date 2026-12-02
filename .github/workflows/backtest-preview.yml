@@ -32,14 +32,27 @@ jobs:
         run: |
           set -e
 
+          node --check market-data.js
+          node --check test-market-data-v1.3.js
           node --check generate-test-report.js
+          node --check performance-report.js
+          node --check test-performance-report.js
+          node --check out-of-sample.js
+          node --check test-out-of-sample.js
           node --check historical-data-validator-v2.0.js
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
 
+          test -f market-data.js
+          test -f test-market-data-v1.3.js
           test -f data-adapter.js
           test -f historical-integration.js
           test -f backtest-engine.js
+          test -f performance-report.js
+          test -f test-dashboard-backtest.js
+          test -f test-performance-report.js
+          test -f out-of-sample.js
+          test -f test-out-of-sample.js
           test -f execution-cost.js
           test -f historical-data-validator-v2.0.js
           test -f test-historical-data-validator-v2.0.js
@@ -73,9 +86,13 @@ jobs:
             fi
           }
 
+          run_test "Market Data Integrity V1.3" "market-data-v1.3-test.log" node test-market-data-v1.3.js
           run_test "Historical Integration" "historical-integration-test.log" node test-historical-integration.js
           run_test "Backtest Regression V1.3" "backtest-regression-test.log" node test-backtest-node.js
           run_test "Backtest Engine V1.2" "backtest-v1.2-test.log" node test-backtest-engine.js
+          run_test "Historical Performance Report V1.0" "performance-report-test.log" node test-performance-report.js
+          run_test "Dashboard Backtest Integration V1.0" "dashboard-backtest-test.log" node test-dashboard-backtest.js
+          run_test "Chronological Holdout Validation V1.0" "out-of-sample-test.log" node test-out-of-sample.js
           run_test "Advanced Backtest V1.2" "backtest-advanced-test.log" node test-backtest-advanced.js
           run_test "End-to-End" "end-to-end-test.log" node test-end-to-end.js
           run_test "Full Backtest Integration" "full-backtest-integration-test.log" node test-full-backtest-integration.js
