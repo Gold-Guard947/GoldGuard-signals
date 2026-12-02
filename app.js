@@ -1,8 +1,8 @@
 /*
- GOLDGUARD DASHBOARD CONNECTION V1.4
+ GOLDGUARD DASHBOARD CONNECTION V1.5
 
- Historical market-data and backtest connection.
- Explicit execution-cost inputs are required before a backtest.
+ Historical market-data structural validation only.
+ Performance backtesting is disabled until provider server-time rules are verified.
  Historical data only. No live trading or trade execution.
 */
 (function () {
