@@ -35,6 +35,7 @@
 
     let wins = 0;
     let losses = 0;
+    let breakEvens = 0;
     let grossProfitR = 0;
     let grossLossR = 0;
     let totalR = 0;
@@ -45,10 +46,10 @@
       if (!trade || !["BUY", "SELL"].includes(trade.direction) ||
           !Number.isFinite(trade.rMultiple) ||
           !Number.isFinite(trade.profitPercent) ||
-          !["WIN", "LOSS"].includes(trade.outcome)) {
+          !["WIN", "LOSS", "BREAK_EVEN"].includes(trade.outcome)) {
         return invalid("Trade ledger contains an invalid trade at index " + i + ".");
       }
-      const expectedOutcome = trade.rMultiple > 0 ? "WIN" : "LOSS";
+      const expectedOutcome = trade.rMultiple > 0 ? "WIN" : trade.rMultiple < 0 ? "LOSS" : "BREAK_EVEN";
       if (trade.outcome !== expectedOutcome) {
         return invalid("Trade outcome does not match its price-based R-multiple at index " + i + ".");
       }
@@ -71,9 +72,11 @@
       if (trade.rMultiple > 0) {
         wins++;
         grossProfitR += trade.rMultiple;
-      } else {
+      } else if (trade.rMultiple < 0) {
         losses++;
         grossLossR += Math.abs(trade.rMultiple);
+      } else {
+        breakEvens++;
       }
     }
 
@@ -99,7 +102,8 @@
     }
 
     if (backtest.statistics &&
-        (backtest.statistics.wins !== wins || backtest.statistics.losses !== losses)) {
+        (backtest.statistics.wins !== wins || backtest.statistics.losses !== losses ||
+         backtest.statistics.breakEven !== breakEvens)) {
       return invalid("Backtest win/loss statistics do not reconcile with the trade ledger.");
     }
 
@@ -121,6 +125,7 @@
       closedTrades: count,
       wins: wins,
       losses: losses,
+      breakEven: breakEvens,
       grossWinRate: grossWinRate,
       grossExpectancyR: grossExpectancyR,
       grossProfitFactor: grossProfitFactor,
