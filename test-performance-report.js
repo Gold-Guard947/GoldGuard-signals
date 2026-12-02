@@ -10,7 +10,7 @@ function sample(overrides = {}) {
   ];
   return {
     valid: true, totalTrades: 3, trades, openTrade: null,
-    statistics: { wins: 2, losses: 1 },
+    statistics: { wins: 2, losses: 1, breakEven: 0 },
     executionCosts: { commissionTotal: 0, commissionCurrency: "USD" },
     grossReturnPercent: 0.9, netReturnPercent: 0.9, maxDrawdownPercent: 0.5,
     ...overrides
@@ -54,7 +54,7 @@ check("Includes open-position entry commission in reconciliation", () => {
   const r = report.create(sample({
     trades: sample().trades.slice(0, 2),
     totalTrades: 2,
-    statistics: { wins: 1, losses: 1 },
+    statistics: { wins: 1, losses: 1, breakEven: 0 },
     openTrade: { entryCommission: 1, commissionCurrency: "USD" },
     executionCosts: { commissionTotal: 1, commissionCurrency: "USD" }
   }));
@@ -67,7 +67,7 @@ check("Rejects open-position commission in a different currency", () => {
   const r = report.create(sample({
     trades: sample().trades.slice(0, 2),
     totalTrades: 2,
-    statistics: { wins: 1, losses: 1 },
+    statistics: { wins: 1, losses: 1, breakEven: 0 },
     openTrade: { entryCommission: 1, commissionCurrency: "EUR" },
     executionCosts: { commissionTotal: 1, commissionCurrency: "USD" }
   }));
@@ -91,9 +91,25 @@ check("Rejects a trade outcome inconsistent with its R-multiple", () => {
   assert.match(r.reason, /outcome does not match/i);
 });
 
+
+check("Classifies break-even trades separately and keeps them in win-rate denominator", () => {
+  const trades = sample().trades.map(t => ({ ...t }));
+  trades[1] = { ...trades[1], rMultiple: 0, profitPercent: 0, outcome: "BREAK_EVEN" };
+  const r = report.create(sample({
+    trades,
+    statistics: { wins: 2, losses: 0, breakEven: 1 }
+  }));
+  assert.equal(r.valid, true);
+  assert.equal(r.wins, 2);
+  assert.equal(r.losses, 0);
+  assert.equal(r.breakEven, 1);
+  assert.equal(r.grossWinRate, 66.67);
+  assert.equal(r.grossProfitFactor, null);
+});
+
 check("Reports no closed trades without inventing a zero win rate", () => {
   const r = report.create(sample({
-    trades: [], totalTrades: 0, statistics: { wins: 0, losses: 0 }
+    trades: [], totalTrades: 0, statistics: { wins: 0, losses: 0, breakEven: 0 }
   }));
   assert.equal(r.valid, true);
   assert.equal(r.closedTrades, 0);
@@ -104,4 +120,4 @@ check("Reports no closed trades without inventing a zero win rate", () => {
 
 console.log("PASSED: " + passed);
 console.log("FAILED: " + (process.exitCode ? 1 : 0));
-console.log("TOTAL: 7");
+console.log("TOTAL: 8");
