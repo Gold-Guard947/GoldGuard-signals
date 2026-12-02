@@ -142,7 +142,7 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.match(nodes.get("historical-test-status").textContent, /Historical data validation not completed/,
     "Invalid report must not be described as completed");
   console.log("PASS: Invalid report cannot leave stale results or a false completion status");
-  console.log("PASSED: 6");
+  console.log("PASSED: 4");
   console.log("FAILED: 0");
 })().catch(error => {
   console.error(error);
