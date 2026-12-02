@@ -512,7 +512,7 @@ test("Invalid timeframe data is rejected", function () {
 // TEST 20: Missing historical spread is rejected downstream.
 test("Missing M5 spread from the market-data adapter is rejected", function () {
   const data = makeData([]);
-  data.m5[3].Spread = null;
+  data.m5[1].Spread = null;
   const result = window.GoldGuardBacktest.run(data);
   assert.strictEqual(result.valid, false);
   assert.ok(result.reason.includes("Historical M5 spread missing or invalid"));
@@ -521,7 +521,7 @@ test("Missing M5 spread from the market-data adapter is rejected", function () {
 // TEST 21: Undefined historical spread is rejected downstream.
 test("Undefined M5 spread is rejected downstream", function () {
   const data = makeData([]);
-  delete data.m5[3].Spread;
+  delete data.m5[1].Spread;
   const result = window.GoldGuardBacktest.run(data);
   assert.strictEqual(result.valid, false);
   assert.ok(result.reason.includes("Historical M5 spread missing or invalid"));
