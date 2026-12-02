@@ -901,6 +901,15 @@
 
       endingEquity: Number(equity.toFixed(4)),
 
+      returnBasis: "RISK_NORMALIZED_FIXED_PERCENT_PER_TRADE",
+
+      riskModel: {
+        riskPercentPerTrade: RISK_PERCENT,
+        compounding: true,
+        lotSizeUsedForCommissionOnly: true,
+        monetaryPnlFromLotSize: false
+      },
+
       trades: trades,
 
       openTrade: openTrade,
@@ -938,6 +947,8 @@
         "Favourable take-profit gaps do not improve the TP fill.",
 
         "Stop loss is prioritised if both intrabar exit levels are touched.",
+
+        "Equity returns are risk-normalized using the fixed configured risk percentage per trade; lot size is used for commission calculation only and does not calculate monetary P&L.",
 
         "Commission is reported separately and is not deducted from equity without monetary conversion inputs.",
 
