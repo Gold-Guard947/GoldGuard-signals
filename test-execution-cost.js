@@ -385,6 +385,40 @@ test("Zero lot size is rejected", function () {
 
 });
 
+// TEST 21: Per-candle historical spread override.
+test("Execution uses the supplied candle spread instead of the configured fallback", function () {
+  const result = cost.calculateExecution("ENTRY", "BUY", 4000, settings, 35);
+  assert.strictEqual(result.valid, true);
+  assert.strictEqual(result.spreadPoints, 35);
+  assert.strictEqual(result.spreadPrice, 0.35);
+  assert.strictEqual(result.executionPrice, 4000.37);
+});
+
+// TEST 22: Invalid historical spread override.
+test("Negative per-candle historical spread is rejected", function () {
+  const result = cost.calculateExecution("ENTRY", "BUY", 4000, settings, -1);
+  assert.strictEqual(result.valid, false);
+});
+
+// TEST 23: PER_SIDE commission is charged separately on entry and exit.
+const perSideSettings = cost.create({
+  pointSize: 0.01,
+  spreadPoints: 20,
+  slippagePoints: 0,
+  commissionPerLot: 3.5,
+  commissionCurrency: "USD",
+  commissionMode: "PER_SIDE"
+});
+test("PER_SIDE commission requires an action and charges each side", function () {
+  const missingAction = cost.calculateCommission(1, perSideSettings);
+  const entry = cost.calculateCommission(1, perSideSettings, "ENTRY");
+  const exit = cost.calculateCommission(1, perSideSettings, "EXIT");
+  assert.strictEqual(missingAction.valid, false);
+  assert.strictEqual(entry.commission, 3.5);
+  assert.strictEqual(exit.commission, 3.5);
+  assert.strictEqual(entry.commission + exit.commission, 7);
+});
+
 console.log("");
 console.log("==================================");
 console.log(" GOLDGUARD EXECUTION COST REPORT");
