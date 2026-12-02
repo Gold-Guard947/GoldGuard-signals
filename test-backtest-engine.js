@@ -499,6 +499,60 @@
 
   }
 
+  // Commission-aware performance labels must never imply that
+  // gross price outcomes are verified net outcomes.
+  try {
+    const commissionCosts = makeExecutionCosts();
+    commissionCosts.commissionMode = "PER_SIDE";
+    commissionCosts.commissionPerLot = 1;
+
+    let commissionSignalIssued = false;
+    window.GoldGuardHistoricalIntegration = {
+      version: "COMMISSION_REPORTING_TEST",
+      analyze: function () {
+        if (commissionSignalIssued) {
+          return { status: "WAIT", result: { status: "WAIT" } };
+        }
+        commissionSignalIssued = true;
+        return {
+          status: "BUY",
+          result: {
+            status: "BUY",
+            entry: 4000,
+            stopLoss: 3990,
+            takeProfit: 4020
+          }
+        };
+      }
+    };
+
+    const start = Date.UTC(2026, 0, 1);
+    const commissionResult = engine.run({
+      symbol: "XAUUSD",
+      h1: makeCandles(60, start, 60 * 60 * 1000),
+      m15: makeCandles(240, start, 15 * 60 * 1000),
+      m5: makeCandles(720, start, 5 * 60 * 1000),
+      newsBlocked: false,
+      executionCosts: commissionCosts
+    });
+
+    test(
+      "Unconverted commission marks performance as gross-only",
+      commissionResult.valid === true &&
+      commissionResult.executionCosts.commissionTotal > 0 &&
+      commissionResult.performanceStatus === "GROSS_ONLY_COMMISSION_NOT_CONVERTED" &&
+      commissionResult.netReturnPercent === null &&
+      commissionResult.netWinRate === null &&
+      Number.isFinite(commissionResult.grossWinRate) &&
+      commissionResult.winRate === commissionResult.grossWinRate
+    );
+  } catch (error) {
+    test("Unconverted commission marks performance as gross-only", false);
+    console.error("Commission reporting regression error:", error);
+  } finally {
+    window.GoldGuardHistoricalIntegration = originalIntegration;
+  }
+
   // Explicit no-lookahead regression: every candle supplied to a
   // signal decision must have fully closed by that M5 decision time.
   try {
