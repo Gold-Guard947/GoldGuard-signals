@@ -128,20 +128,16 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.equal(nodes.get("historical-data-quality").textContent.includes("2 missing intervals"), false);
   console.log("PASS: Dashboard performs structural checks only and withholds timezone-dependent claims");
 
-  // A failed or invalid subsequent report must never leave the previous
-  // successful report visible as though it belonged to the new run.
-  context.window.GoldGuardPerformanceReport.create = () => ({
-    valid: false, reason: "Synthetic report validation failure for regression test."
-  });
+  // Repeating a structural validation must never expose performance metrics.
   await nodes.get("run-historical-test").handlers.click();
   assert.equal(engineCalls, 0);
   assert.equal(nodes.get("performance-results").hidden, true,
-    "Invalid report must remain hidden");
+    "Performance report must remain hidden");
   assert.equal(nodes.get("performance-trades-body").children.length, 0,
-    "Previous trade ledger must be cleared");
-  assert.match(nodes.get("historical-test-status").textContent, /Historical data validation not completed/,
-    "Invalid report must not be described as completed");
-  console.log("PASS: Invalid report cannot leave stale results or a false completion status");
+    "No performance trade ledger may be exposed");
+  assert.match(nodes.get("historical-test-status").textContent, /Structural validation completed/,
+    "Structural validation must not be described as a performance backtest");
+  console.log("PASS: Repeated structural checks cannot expose stale performance results");
   console.log("PASSED: 4");
   console.log("FAILED: 0");
 })().catch(error => {
