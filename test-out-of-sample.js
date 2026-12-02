@@ -43,10 +43,48 @@ assert.match(badSpread.reason,/spread/i);
 const short=api.run(data,[{start:"2026-01-01",end:"2026-01-02"},{start:"2026-01-02",end:"2026-01-03"}]);
 assert.equal(short.valid,false);
 assert.match(short.reason,/insufficient candles/i);
+
+// Integration check: execute the real GoldGuard engine and report module,
+// not only mocks, against deterministic unit-test candles.
+global.window = global;
+require("./data-adapter.js");
+require("./signal-engine.js");
+require("./historical-integration.js");
+require("./execution-cost.js");
+require("./backtest-engine.js");
+require("./performance-report.js");
+context.window.GoldGuardBacktest = global.GoldGuardBacktest;
+context.window.GoldGuardPerformanceReport = global.GoldGuardPerformanceReport;
+
+function fullCandle(ms) {
+  const d=new Date(ms), p=n=>String(n).padStart(2,"0");
+  const Timestamp=d.getUTCFullYear()+"."+p(d.getUTCMonth()+1)+"."+p(d.getUTCDate())+" "+
+    p(d.getUTCHours())+":"+p(d.getUTCMinutes())+":"+p(d.getUTCSeconds());
+  return {Timestamp,Open:4000,High:4002,Low:3998,Close:4001,TickVolume:100,Spread:20};
+}
+const actualStart=Date.UTC(2026,0,1);
+const actualData={symbol:"XAUUSD",h1:[],m15:[],m5:[],newsBlocked:false,
+  executionCosts:{broker:"Exness",account:"Standard",pointSize:0.01,spreadPoints:20,
+    slippagePoints:0,commissionPerLot:0,commissionCurrency:"USD",
+    commissionMode:"ROUND_TURN",lots:0.01}};
+for(let i=0;i<144;i++) actualData.h1.push(fullCandle(actualStart+i*3600000));
+for(let i=0;i<576;i++) actualData.m15.push(fullCandle(actualStart+i*900000));
+for(let i=0;i<1728;i++) actualData.m5.push(fullCandle(actualStart+i*300000));
+const actualResult=api.run(actualData,windows);
+assert.equal(actualResult.valid,true,actualResult.reason);
+assert.equal(actualResult.folds.length,2);
+assert.equal(actualResult.folds[0].closedTrades,0);
+assert.equal(actualResult.folds[1].closedTrades,0);
+assert.equal(actualResult.folds[0].report.status,"NO_CLOSED_TRADES");
+assert.equal(actualResult.folds[1].report.status,"NO_CLOSED_TRADES");
+assert.equal(actualResult.folds[0].candleCounts.h1,72);
+assert.equal(actualResult.folds[1].candleCounts.m5,864);
+console.log("PASS: Both folds execute through the real GoldGuard engine and performance reporter");
+
 console.log("PASS: Separate chronological folds are independently backtested");
 console.log("PASS: Fold inputs contain only their own date-window candles");
 console.log("PASS: Overlapping windows are rejected");
 console.log("PASS: Missing M5 spread is rejected");
 console.log("PASS: Insufficient fold warm-up is rejected");
-console.log("PASSED: 5");
+console.log("PASSED: 6");
 console.log("FAILED: 0");
