@@ -480,6 +480,16 @@
       result.assumptions.length > 0
     );
 
+    test(
+      "Simulation records the exact execution-cost assumptions",
+      result.executionCosts.spreadMode === "HISTORICAL_M5_CANDLE_OVERRIDE" &&
+      result.executionCosts.pointSize === 0.01 &&
+      result.executionCosts.commissionPerLot === 0 &&
+      result.executionCosts.commissionCurrency === "USD" &&
+      result.executionCosts.commissionMode === "ROUND_TURN" &&
+      result.executionCosts.lots === 0.01
+    );
+
   } catch (error) {
 
     test(
@@ -545,7 +555,12 @@
       commissionResult.netReturnPercent === null &&
       commissionResult.netWinRate === null &&
       Number.isFinite(commissionResult.grossWinRate) &&
-      commissionResult.winRate === commissionResult.grossWinRate
+      commissionResult.winRate === commissionResult.grossWinRate &&
+      commissionResult.trades.length > 0 &&
+      commissionResult.trades.every(trade =>
+        trade.commissionCurrency === commissionResult.executionCosts.commissionCurrency &&
+        Math.abs(trade.entryCommission + trade.exitCommission - trade.totalCommission) < 1e-7
+      )
     );
   } catch (error) {
     test("Unconverted commission marks performance as gross-only", false);
