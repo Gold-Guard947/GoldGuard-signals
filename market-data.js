@@ -8,7 +8,7 @@
   "use strict";
   const API_URL = "https://www.algospecial.com/api/ohlc.php";
   const TIMEFRAMES = ["H1", "M15", "M5"];
-  const MAX_ROWS = { H1: 800, M15: 3200, M5: 9500 };
+  const MAX_ROWS = { H1: 744, M15: 2976, M5: 8928 };
 
   function validCalendarDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
