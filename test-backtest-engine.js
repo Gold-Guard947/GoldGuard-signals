@@ -556,11 +556,9 @@
       commissionResult.netWinRate === null &&
       Number.isFinite(commissionResult.grossWinRate) &&
       commissionResult.winRate === commissionResult.grossWinRate &&
-      commissionResult.trades.length > 0 &&
-      commissionResult.trades.every(trade =>
-        trade.commissionCurrency === commissionResult.executionCosts.commissionCurrency &&
-        Math.abs(trade.entryCommission + trade.exitCommission - trade.totalCommission) < 1e-7
-      )
+      commissionResult.openTrade !== null &&
+      commissionResult.openTrade.commissionCurrency === commissionResult.executionCosts.commissionCurrency &&
+      commissionResult.openTrade.entryCommission > 0
     );
   } catch (error) {
     test("Unconverted commission marks performance as gross-only", false);
