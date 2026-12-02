@@ -85,6 +85,9 @@
       if (!finiteNonNegative(openCommission)) {
         return invalid("Open-trade entry commission is missing or invalid.");
       }
+      if (backtest.openTrade.commissionCurrency !== costs.commissionCurrency) {
+        return invalid("Open-trade commission currency does not match the backtest cost currency.");
+      }
       ledgerCommission += openCommission;
     }
 
