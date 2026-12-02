@@ -485,6 +485,29 @@
     assert.strictEqual(result.gaps.length, 2);
   });
 
+
+  test("Structural validation can skip timezone-dependent gap claims", function () {
+    var candles = [
+      makeCandle(MONDAY),
+      makeCandle(MONDAY + M5 * 3)
+    ];
+
+    var result = Validator.validate(
+      candles,
+      "M5",
+      { checkGaps: false }
+    );
+
+    assert.strictEqual(result.valid, true);
+    assert.strictEqual(result.complete, true);
+    assert.strictEqual(result.status, "WARNING");
+    assert.strictEqual(result.stats.gapInspectionPerformed, false);
+    assert.strictEqual(result.stats.detectedGaps, null);
+    assert.ok(result.warnings.some(function (warning) {
+      return warning.indexOf("timezone-dependent market closures are not verified") !== -1;
+    }));
+  });
+
   test("Gap inspection respects global maxGapChecks", function () {
     var candles = [
       makeCandle(MONDAY),
@@ -528,6 +551,15 @@
       }
     );
 
+    assert.strictEqual(result.status, "FAIL");
+  });
+
+  test("Non-boolean checkGaps configuration is rejected", function () {
+    var result = Validator.validate(
+      [makeCandle(MONDAY)],
+      "M5",
+      { checkGaps: "false" }
+    );
     assert.strictEqual(result.status, "FAIL");
   });
 
