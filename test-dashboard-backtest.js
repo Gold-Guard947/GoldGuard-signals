@@ -5,6 +5,8 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
+const adapterSource = fs.readFileSync("data-adapter.js", "utf8");
+const validatorSource = fs.readFileSync("historical-data-validator-v2.0.js", "utf8");
 
 const requiredIds = [
   "cost-point-size", "cost-slippage", "cost-commission", "cost-currency",
@@ -82,25 +84,21 @@ const context = {
   },
   window: {
     GoldGuardHistoricalIntegration: { analyze(){ return {status:"WAIT",reason:"test"}; } },
-    GoldGuardDataAdapter: {
-      convertCandles(rows) {
-        return {valid:true,candles:rows.map((c,i)=>({
-          timestampMs:Date.UTC(2026,9,26,10,i*5),open:2000,high:2005,low:1995,close:2002,
-          spread:c.Spread,tickVolume:10
-        }))};
-      }
-    },
-    GoldGuardHistoricalDataValidatorV20: {
-      validate(candles, timeframe) {
-        return {valid:true,complete:true,status:detectedGaps ? "WARNING" : "PASS",
-          stats:{candleCount:candles.length,detectedGaps:timeframe==="M5"?detectedGaps:0,missingSpread:0,missingTickVolume:0},
-          errors:[],warnings:[]};
-      }
-    },
     GoldGuardMarketData: {
       async fetchHistorical() {
-        return {valid:true,data:{symbol:"XAUUSD",h1:[{}],m15:[{}],m5:[{Spread:20}],newsBlocked:false},
-          quality:{spreadPolicy:"MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"}};
+        const candle = timestamp => ({
+          Timestamp:timestamp, Open:2000, High:2005, Low:1995, Close:2002,
+          TickVolume:10, Spread:20
+        });
+        return {valid:true,data:{
+          symbol:"XAUUSD",
+          h1:[candle("2026.10.26 10:00:00")],
+          m15:[candle("2026.10.26 10:00:00")],
+          m5:detectedGaps
+            ? [candle("2026.10.26 10:00:00"),candle("2026.10.26 10:15:00")]
+            : [candle("2026.10.26 10:00:00")],
+          newsBlocked:false
+        },quality:{spreadPolicy:"MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"}};
       }
     },
     GoldGuardBacktest: {
@@ -121,6 +119,8 @@ const context = {
     }
   }
 };
+vm.runInNewContext(adapterSource, {window:context.window, console}, {filename:"data-adapter.js"});
+vm.runInNewContext(validatorSource, {globalThis:context.window, console}, {filename:"historical-data-validator-v2.0.js"});
 vm.runInNewContext(app, context, {filename:"app.js"});
 (async () => {
   await nodes.get("run-historical-test").handlers.click();
