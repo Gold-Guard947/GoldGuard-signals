@@ -1,16 +1,16 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-02T10:14:00.317Z",
-  "commit": "5bb56000cd62cdc85eef57084e924d9b388e6df7",
-  "workflowRunId": "46859005706",
-  "workflowRunNumber": "67",
+  "generatedAt": "2026-12-02T12:11:07.005Z",
+  "commit": "43c5f4ca38965e5a3d7281e84a448e5a2fb77992",
+  "workflowRunId": "46878517089",
+  "workflowRunNumber": "68",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
-    "passed": 180,
+    "passed": 179,
     "failed": 0,
-    "total": 180,
+    "total": 179,
     "suitesPassed": 12,
     "suitesFailed": 0,
     "suitesIncomplete": 0
@@ -61,9 +61,9 @@
       "name": "Dashboard Backtest Integration V1.0",
       "log": "dashboard-backtest-test.log",
       "status": "PASSED",
-      "passed": 7,
+      "passed": 4,
       "failed": 0,
-      "total": 7,
+      "total": 4,
       "error": null
     },
     {
@@ -121,9 +121,9 @@
       "name": "Historical Data Validator V2.0",
       "log": "historical-validator-v2.0-test.log",
       "status": "PASSED",
-      "passed": 34,
+      "passed": 36,
       "failed": 0,
-      "total": 34,
+      "total": 36,
       "error": null
     },
     {
