@@ -390,8 +390,8 @@ test("Execution uses the supplied candle spread instead of the configured fallba
   const result = cost.calculateExecution("ENTRY", "BUY", 4000, settings, 35);
   assert.strictEqual(result.valid, true);
   assert.strictEqual(result.spreadPoints, 35);
-  assert.strictEqual(result.spreadPrice, 0.35);
-  assert.strictEqual(result.executionPrice, 4000.37);
+  assert.ok(Math.abs(result.spreadPrice - 0.35) < 1e-12);
+  assert.ok(Math.abs(result.executionPrice - 4000.37) < 1e-9);
 });
 
 // TEST 22: Invalid historical spread override.
