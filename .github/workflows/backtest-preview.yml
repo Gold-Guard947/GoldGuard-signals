@@ -2,6 +2,10 @@
 name: GoldGuard Backtest Tests
 
 on:
+  pull_request:
+    branches:
+      - main
+
   push:
     branches:
       - main
