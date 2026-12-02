@@ -531,6 +531,12 @@ footer {
   .metric-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
   .data-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+  .trade-ledger { width:100%; border-collapse:collapse; font-size:12px; min-width:760px; }
+  .trade-ledger th, .trade-ledger td { padding:8px; text-align:left; border-bottom:1px solid var(--border, #555); white-space:nowrap; }
+  #performance-results { margin-top:16px; }
+  #performance-results[hidden] { display:none; }
+  #historical-test input, #historical-test select { width:100%; box-sizing:border-box; padding:10px; margin:5px 0 12px; }
 </style>
 </head>
 
@@ -848,12 +854,71 @@ footer {
     <label for="test-to">End date</label>
     <input id="test-to" type="date" value="2026-10-01">
 
+    <h3 class="gold">Execution-cost assumptions</h3>
+    <p class="note">Enter the exact XAUUSD contract and cost settings for the historical simulation. These are not verified broker settings. Do not guess values.</p>
+    <div class="data-grid">
+      <div class="data-box">
+        <label for="cost-point-size">Symbol point size</label>
+        <input id="cost-point-size" type="number" min="0.00000001" step="any" placeholder="Required">
+      </div>
+      <div class="data-box">
+        <label for="cost-slippage">Slippage (points)</label>
+        <input id="cost-slippage" type="number" min="0" step="any" placeholder="Required">
+      </div>
+      <div class="data-box">
+        <label for="cost-commission">Commission per lot</label>
+        <input id="cost-commission" type="number" min="0" step="any" placeholder="Required">
+      </div>
+      <div class="data-box">
+        <label for="cost-currency">Commission currency</label>
+        <input id="cost-currency" type="text" value="USD" maxlength="8">
+      </div>
+      <div class="data-box">
+        <label for="cost-mode">Commission mode</label>
+        <select id="cost-mode">
+          <option value="ROUND_TURN">Round turn</option>
+          <option value="PER_SIDE">Per side</option>
+        </select>
+      </div>
+      <div class="data-box">
+        <label for="cost-lots">Lot size</label>
+        <input id="cost-lots" type="number" min="0.00000001" step="any" placeholder="Required">
+      </div>
+    </div>
+    <p class="note">Historical spread is taken from each M5 candle. The fallback spread field is intentionally not used. Broker-specific commission conversion and account-currency net P&amp;L are not yet supported.</p>
+
     <button
       id="run-historical-test"
       type="button"
       class="action">
-      RUN HISTORICAL TEST
+      RUN HISTORICAL BACKTEST
     </button>
+
+    <div id="performance-results" class="card" hidden>
+      <div class="signal-top">
+        <h3 class="gold">Historical performance report</h3>
+        <span id="performance-status" class="report-status incomplete">NOT RUN</span>
+      </div>
+      <div class="data-grid">
+        <div class="data-box"><small>Closed trades</small><strong id="performance-trades">—</strong></div>
+        <div class="data-box"><small>Gross win rate</small><strong id="performance-win-rate">—</strong></div>
+        <div class="data-box"><small>Gross expectancy</small><strong id="performance-expectancy">—</strong></div>
+        <div class="data-box"><small>Gross profit factor</small><strong id="performance-factor">—</strong></div>
+        <div class="data-box"><small>Gross drawdown</small><strong id="performance-drawdown">—</strong></div>
+        <div class="data-box"><small>Gross return</small><strong id="performance-return">—</strong></div>
+        <div class="data-box"><small>Recorded commission</small><strong id="performance-commission">—</strong></div>
+      </div>
+      <p id="performance-net" class="note">Net metrics are not available until a backtest is run.</p>
+      <p id="performance-explanation" class="note"></p>
+      <p id="performance-open-trade" class="note"></p>
+      <h4>Trade ledger <span id="performance-trade-count"></span></h4>
+      <div style="overflow-x:auto">
+        <table class="trade-ledger">
+          <thead><tr><th>Side</th><th>Entry time</th><th>Exit time</th><th>Outcome</th><th>R</th><th>Entry</th><th>Exit</th><th>Commission</th></tr></thead>
+          <tbody id="performance-trades-body"></tbody>
+        </table>
+      </div>
+    </div>
 
     <p id="historical-test-status" class="note">
       Waiting for test. Historical data only. No live trading.
@@ -1412,6 +1477,7 @@ footer {
 <script src="historical-integration.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="market-data.js"></script>
+<script src="performance-report.js"></script>
 
 <script src="app.js"></script>
 
