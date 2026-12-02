@@ -670,7 +670,9 @@
 
         entrySlippagePrice: entryExecution.slippageCost,
 
-        entryCommission: entryCommission
+        entryCommission: entryCommission,
+
+        commissionCurrency: costConfig.commissionCurrency
 
       };
 
@@ -849,9 +851,19 @@
 
         enabled: true,
 
+        broker: costConfig.broker || null,
+
+        account: costConfig.account || null,
+
+        symbol: data.symbol || "XAUUSD",
+
         pointSize: pointSize,
 
+        spreadMode: "HISTORICAL_M5_CANDLE_OVERRIDE",
+
         slippagePoints: costConfig.slippagePoints,
+
+        commissionPerLot: costConfig.commissionPerLot,
 
         commissionMode: costConfig.commissionMode,
 
