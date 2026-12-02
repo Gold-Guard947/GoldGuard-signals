@@ -77,7 +77,7 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(preview.executionReadiness.ready, false);
   assert.equal(preview.candidateAnalysis.status, "BUY", "candidate retained for diagnostics");
 
-  const many = Array.from({ length: 8929 }, (_, i) => {
+  const many = Array.from({ length: 2000 }, (_, i) => {
     const d = new Date(Date.UTC(2026, 9, 26, 0, i * 5));
     const pad = n => String(n).padStart(2, "0");
     const timestamp = d.getUTCFullYear() + "." + pad(d.getUTCMonth() + 1) + "." + pad(d.getUTCDate()) + " " +
@@ -85,7 +85,8 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
     return candle(timestamp);
   });
   const limited = await fetchResult({ H1: good, M15: good, M5: many });
-  assert.equal(limited.valid, false, "M5 safe row ceiling must be enforced");
+  assert.equal(limited.valid, false, "conservative preview row cap must be enforced");
+  assert.match(limited.reason, /2,000-row preview cap/);
   console.log("PASSED: 11");
   console.log("FAILED: 0");
   console.log("TOTAL: 11");

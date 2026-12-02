@@ -55,6 +55,8 @@
 
     requireTickVolume: false,
 
+    checkGaps: true,
+
     checkAlignment: false,
     alignmentOffsetMs: 0
   };
@@ -115,6 +117,10 @@
       requireTickVolume: source.requireTickVolume === undefined
         ? DEFAULT_CONFIG.requireTickVolume
         : source.requireTickVolume,
+
+      checkGaps: source.checkGaps === undefined
+        ? DEFAULT_CONFIG.checkGaps
+        : source.checkGaps,
 
       checkAlignment: source.checkAlignment === undefined
         ? DEFAULT_CONFIG.checkAlignment
@@ -187,6 +193,7 @@
     [
       "requireSpread",
       "requireTickVolume",
+      "checkGaps",
       "checkAlignment"
     ].forEach(function (key) {
       if (typeof config[key] !== "boolean") {
@@ -481,8 +488,10 @@
       }
     });
 
-    // Inspect gaps only between strictly chronological candles.
-
+    // Gap inspection is timezone-dependent because weekend and session
+    // closures are evaluated against the configured calendar. Providers
+    // with unverified server-time offsets must disable this assessment.
+    if (config.checkGaps) {
     for (var i = 1; i < candles.length; i += 1) {
       var previous = candles[i - 1];
       var current = candles[i];
@@ -525,6 +534,12 @@
       }
 
       if (truncated) break;
+    }
+
+    } else {
+      addWarning(
+        "Gap inspection was intentionally skipped; timezone-dependent market closures are not verified."
+      );
     }
 
     if (detectedGapCount) {
@@ -585,8 +600,9 @@
         missingSpread: missingSpread,
         missingTickVolume: missingTickVolume,
 
-        detectedGaps: detectedGapCount,
+        detectedGaps: config.checkGaps ? detectedGapCount : null,
         checkedIntervals: gapChecks,
+        gapInspectionPerformed: config.checkGaps,
         gapInspectionTruncated: truncated,
 
         firstTimestampMs: first,
@@ -620,6 +636,8 @@
       maximumSpread: null,
 
       requireTickVolume: false,
+
+      checkGaps: true,
 
       checkAlignment: false,
       alignmentOffsetMs: 0

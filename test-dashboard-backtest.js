@@ -10,8 +10,8 @@ const validatorSource = fs.readFileSync("historical-data-validator-v2.0.js", "ut
 
 const requiredIds = [
   "cost-point-size", "cost-slippage", "cost-commission", "cost-currency",
-  "cost-mode", "cost-lots", "acknowledge-news-off", "acknowledge-timestamp-utc",
-  "acknowledge-data-gaps", "historical-data-quality", "run-historical-test", "performance-results",
+  "cost-mode", "cost-lots",
+  "historical-data-quality", "run-historical-test", "performance-results",
   "performance-status", "performance-trades-body", "historical-test-status"
 ];
 for (const id of requiredIds) {
@@ -20,11 +20,12 @@ for (const id of requiredIds) {
 assert.ok(html.indexOf('src="performance-report.js"') < html.indexOf('src="historical-data-validator-v2.0.js"') &&
   html.indexOf('src="historical-data-validator-v2.0.js"') < html.indexOf('src="app.js"'),
   "Historical quality validator must load before app.js");
-assert.ok(app.includes("engine.run("), "Dashboard must call the historical backtest engine");
-assert.ok(app.includes("reporter.create(backtest)"), "Dashboard must validate the backtest ledger");
+assert.ok(!app.includes("engine.run("), "Dashboard must not run a performance backtest while provider time is unverified");
+assert.ok(!app.includes("reporter.create(backtest)"), "Dashboard must not create a performance report while provider time is unverified");
+assert.ok(app.includes("Structural validation completed for H1, M15 and M5"), "Dashboard must report structural-only validation");
 assert.ok(app.includes("NET METRICS WITHHELD"), "Dashboard must clearly withhold unverified net metrics");
 console.log("PASS: Dashboard includes backtest inputs, report panel and module order");
-console.log("PASS: Dashboard connects fetched history to the backtest and report engines");
+console.log("PASS: Dashboard keeps performance backtesting disabled until provider time is verified");
 
 const nodes = new Map();
 function node(id, value) {
@@ -40,8 +41,6 @@ function node(id, value) {
 }
 node("run-historical-test");
 node("acknowledge-news-off").checked = false;
-node("acknowledge-timestamp-utc").checked = false;
-node("acknowledge-data-gaps").checked = false;
 node("historical-data-quality");
 node("test-from", "2026-10-26");
 node("test-to", "2026-10-30");
@@ -65,7 +64,6 @@ const reason = { textContent: "" };
 const metricNodes = Array.from({length:4}, () => ({textContent:""}));
 let capturedCosts = null;
 let engineCalls = 0;
-let detectedGaps = 0;
 const trade = {
   direction:"BUY", entryTime:"2026.10.26 10:00:00", exitTime:"2026.10.26 10:15:00",
   outcome:"WIN", rMultiple:2, entry:4000, exitPrice:4020,
@@ -92,11 +90,9 @@ const context = {
         });
         return {valid:true,data:{
           symbol:"XAUUSD",
-          h1:[candle("2026.10.26 10:00:00")],
-          m15:[candle("2026.10.26 10:00:00")],
-          m5:detectedGaps
-            ? [candle("2026.10.26 10:00:00"),candle("2026.10.26 10:15:00")]
-            : [candle("2026.10.26 10:00:00")],
+          h1:[candle("2026.10.26 10:00:00"),candle("2026.10.26 11:00:00")],
+          m15:[candle("2026.10.26 10:00:00"),candle("2026.10.26 10:15:00")],
+          m5:[candle("2026.10.26 10:00:00"),candle("2026.10.26 10:05:00")],
           newsBlocked:false
         },quality:{spreadPolicy:"MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"}};
       }
@@ -124,48 +120,25 @@ vm.runInNewContext(validatorSource, {globalThis:context.window, console}, {filen
 vm.runInNewContext(app, context, {filename:"app.js"});
 (async () => {
   await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 0, "Backtest must be blocked until news-off status is acknowledged");
-  assert.match(nodes.get("historical-test-status").textContent, /Backtest blocked: acknowledge/);
-  nodes.get("acknowledge-news-off").checked = true;
-  await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 0, "UTC assumption must be acknowledged before validation");
-  assert.match(nodes.get("historical-test-status").textContent, /timestamps are currently interpreted as UTC/);
-  nodes.get("acknowledge-timestamp-utc").checked = true;
-  await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 1, "Dashboard should run the backtest engine after explicit data assumptions are acknowledged");
-  assert.equal(capturedCosts.pointSize, 0.01);
-  assert.equal(capturedCosts.lots, 0.01);
-  assert.equal(nodes.get("performance-results").hidden, false);
-  assert.equal(nodes.get("performance-trades-body").children.length, 1);
-  assert.match(nodes.get("historical-test-status").textContent, /Historical backtest completed/);
-  assert.equal(signal.textContent, "WAIT", "Historical backtest must not be presented as a live signal");
-  assert.match(nodes.get("historical-data-quality").textContent, /UTC ASSUMPTION/);
-  console.log("PASS: Dashboard reports timeframe-level data quality and UTC assumption");
+  assert.equal(engineCalls, 0, "Structural validation must never call the performance engine");
+  assert.match(nodes.get("historical-test-status").textContent, /Structural validation completed/);
+  assert.match(nodes.get("historical-data-quality").textContent, /BROKER SERVER TIME/);
+  assert.match(nodes.get("historical-data-quality").textContent, /GAP CHECKS DISABLED/);
+  assert.equal(nodes.get("performance-results").hidden, true);
+  assert.equal(nodes.get("historical-data-quality").textContent.includes("2 missing intervals"), false);
+  console.log("PASS: Dashboard performs structural checks only and withholds timezone-dependent claims");
 
-  detectedGaps = 2;
+  // Repeating a structural validation must never expose performance metrics.
   await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 1, "Detected gaps must block until acknowledged");
-  assert.match(nodes.get("historical-test-status").textContent, /2 missing candle intervals/);
-  nodes.get("acknowledge-data-gaps").checked = true;
-  await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 2, "Gap acknowledgement allows a clearly qualified historical run");
-  console.log("PASS: Detected candle gaps require explicit acknowledgement");
-
-  // A failed or invalid subsequent report must never leave the previous
-  // successful report visible as though it belonged to the new run.
-  context.window.GoldGuardPerformanceReport.create = () => ({
-    valid: false, reason: "Synthetic report validation failure for regression test."
-  });
-  await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 3);
+  assert.equal(engineCalls, 0);
   assert.equal(nodes.get("performance-results").hidden, true,
-    "Invalid report must remain hidden");
+    "Performance report must remain hidden");
   assert.equal(nodes.get("performance-trades-body").children.length, 0,
-    "Previous trade ledger must be cleared");
-  assert.match(nodes.get("historical-test-status").textContent, /Backtest not completed/,
-    "Invalid report must not be described as completed");
-  console.log("PASS: Invalid report cannot leave stale results or a false completion status");
-  console.log("PASSED: 7");
+    "No performance trade ledger may be exposed");
+  assert.match(nodes.get("historical-test-status").textContent, /Structural validation completed/,
+    "Structural validation must not be described as a performance backtest");
+  console.log("PASS: Repeated structural checks cannot expose stale performance results");
+  console.log("PASSED: 4");
   console.log("FAILED: 0");
 })().catch(error => {
   console.error(error);
