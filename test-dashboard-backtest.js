@@ -10,7 +10,7 @@ const validatorSource = fs.readFileSync("historical-data-validator-v2.0.js", "ut
 
 const requiredIds = [
   "cost-point-size", "cost-slippage", "cost-commission", "cost-currency",
-  "cost-mode", "cost-lots", "acknowledge-news-off",
+  "cost-mode", "cost-lots",
   "historical-data-quality", "run-historical-test", "performance-results",
   "performance-status", "performance-trades-body", "historical-test-status"
 ];
@@ -20,11 +20,12 @@ for (const id of requiredIds) {
 assert.ok(html.indexOf('src="performance-report.js"') < html.indexOf('src="historical-data-validator-v2.0.js"') &&
   html.indexOf('src="historical-data-validator-v2.0.js"') < html.indexOf('src="app.js"'),
   "Historical quality validator must load before app.js");
-assert.ok(app.includes("engine.run("), "Dashboard must call the historical backtest engine");
-assert.ok(app.includes("reporter.create(backtest)"), "Dashboard must validate the backtest ledger");
+assert.ok(!app.includes("engine.run("), "Dashboard must not run a performance backtest while provider time is unverified");
+assert.ok(!app.includes("reporter.create(backtest)"), "Dashboard must not create a performance report while provider time is unverified");
+assert.ok(app.includes("Structural validation completed for H1, M15 and M5"), "Dashboard must report structural-only validation");
 assert.ok(app.includes("NET METRICS WITHHELD"), "Dashboard must clearly withhold unverified net metrics");
 console.log("PASS: Dashboard includes backtest inputs, report panel and module order");
-console.log("PASS: Dashboard connects fetched history to the backtest and report engines");
+console.log("PASS: Dashboard keeps performance backtesting disabled until provider time is verified");
 
 const nodes = new Map();
 function node(id, value) {
@@ -119,16 +120,13 @@ vm.runInNewContext(validatorSource, {globalThis:context.window, console}, {filen
 vm.runInNewContext(app, context, {filename:"app.js"});
 (async () => {
   await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 0, "Backtest must be blocked until news-off status is acknowledged");
-  assert.match(nodes.get("historical-test-status").textContent, /Backtest blocked: acknowledge/);
-  nodes.get("acknowledge-news-off").checked = true;
-  await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 0, "Unknown provider server-time rules must hard-block performance backtesting");
-  assert.match(nodes.get("historical-test-status").textContent, /exact UTC offset and daylight-saving rules are not verified/);
+  assert.equal(engineCalls, 0, "Structural validation must never call the performance engine");
+  assert.match(nodes.get("historical-test-status").textContent, /Structural validation completed/);
   assert.match(nodes.get("historical-data-quality").textContent, /BROKER SERVER TIME/);
   assert.match(nodes.get("historical-data-quality").textContent, /GAP CHECKS DISABLED/);
   assert.equal(nodes.get("performance-results").hidden, true);
-  console.log("PASS: Dashboard validates structure but blocks timezone-dependent backtests");
+  assert.equal(nodes.get("historical-data-quality").textContent.includes("2 missing intervals"), false);
+  console.log("PASS: Dashboard performs structural checks only and withholds timezone-dependent claims");
 
   // A failed or invalid subsequent report must never leave the previous
   // successful report visible as though it belonged to the new run.
@@ -141,7 +139,7 @@ vm.runInNewContext(app, context, {filename:"app.js"});
     "Invalid report must remain hidden");
   assert.equal(nodes.get("performance-trades-body").children.length, 0,
     "Previous trade ledger must be cleared");
-  assert.match(nodes.get("historical-test-status").textContent, /Backtest not completed/,
+  assert.match(nodes.get("historical-test-status").textContent, /Historical data validation not completed/,
     "Invalid report must not be described as completed");
   console.log("PASS: Invalid report cannot leave stale results or a false completion status");
   console.log("PASSED: 6");
