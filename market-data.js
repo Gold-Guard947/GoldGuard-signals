@@ -40,7 +40,7 @@
   }
 
   function optionalNonNegative(value, field, tf, index) {
-    if (value === undefined || value === null || value === "") return null;
+    if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) return null;
     const n = Number(value);
     if (!Number.isFinite(n) || n < 0) throw new Error(tf + " invalid " + field + " at candle " + index);
     return n;
