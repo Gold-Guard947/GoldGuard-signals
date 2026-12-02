@@ -855,7 +855,7 @@ footer {
     <input id="test-to" type="date" value="2026-10-01">
 
     <h3 class="gold">Execution-cost assumptions</h3>
-    <p class="note">Enter the exact XAUUSD contract and cost settings for the historical simulation. These are not verified broker settings. Do not guess values.</p>
+    <p class="note">These execution-cost inputs are reserved for future historical performance testing. They are not used during structural data validation, and no trading performance is calculated while provider server-time rules remain unverified.</p>
     <div class="data-grid">
       <div class="data-box">
         <label for="cost-point-size">Symbol point size</label>
@@ -888,11 +888,6 @@ footer {
     </div>
     <p class="note">Historical spread is taken from each M5 candle. The fallback spread field is intentionally not used. Broker-specific commission conversion and account-currency net P&amp;L are not yet supported.</p>
 
-    <label class="note" style="display:flex;align-items:flex-start;gap:10px;margin:14px 0">
-      <input id="acknowledge-news-off" type="checkbox" style="width:auto;min-width:18px;margin-top:3px">
-      <span>I understand that the economic news filter is NOT CONNECTED. This historical backtest will run with news blocking OFF, and its results must not be treated as news-filtered performance.</span>
-    </label>
-
     <p class="note" style="margin:14px 0">
       <strong>Provider time warning:</strong> AlgoSpecial documents its candle timestamps as broker server time. The exact UTC offset and daylight-saving rules are not verified. GoldGuard will run structural checks, but timezone-dependent gap/session analysis and performance backtests are blocked until those rules are confirmed.
     </p>
@@ -903,7 +898,7 @@ footer {
       id="run-historical-test"
       type="button"
       class="action">
-      RUN HISTORICAL BACKTEST
+      VALIDATE HISTORICAL DATA
     </button>
 
     <div id="performance-results" class="card" hidden>
