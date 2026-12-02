@@ -63,6 +63,11 @@ const SUITES = [
     log: "execution-cost-test.log"
   },
   {
+    id: "market-data-v1.3",
+    name: "Market Data Integrity V1.3",
+    log: "market-data-v1.3-test.log"
+  },
+  {
     id: "historical-validator-v2.0",
     name: "Historical Data Validator V2.0",
     log: "historical-validator-v2.0-test.log",
