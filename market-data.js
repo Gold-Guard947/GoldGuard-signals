@@ -9,6 +9,9 @@
   const API_URL = "https://www.algospecial.com/api/ohlc.php";
   const TIMEFRAMES = ["H1", "M15", "M5"];
   const MAX_ROWS = { H1: 744, M15: 2976, M5: 8928 };
+  // The API overview documents a 2,000-row preview cap. Other provider pages
+  // mention a higher limit, so enforce the stricter cap until clarified.
+  const MAX_PREVIEW_ROWS = 2000;
 
   function validCalendarDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -49,7 +52,10 @@
 
   function validateCandles(candles, tf) {
     if (!Array.isArray(candles) || candles.length === 0) throw new Error(tf + " data missing");
-    if (candles.length > MAX_ROWS[tf]) throw new Error(tf + " exceeds safe row limit of " + MAX_ROWS[tf]);
+    if (candles.length > MAX_ROWS[tf]) throw new Error(tf + " exceeds safe timeframe row limit of " + MAX_ROWS[tf]);
+    if (candles.length >= MAX_PREVIEW_ROWS) {
+      throw new Error(tf + " reached the conservative 2,000-row preview cap; narrow the date range to avoid relying on a potentially truncated response.");
+    }
     const output = [];
     let previous = null;
 
