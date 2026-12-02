@@ -196,39 +196,27 @@
       const to = toInput.value;
       if (!from || !to) { status.textContent = "Please select both dates."; return; }
       if (to < from) { status.textContent = "End date must be after start date."; return; }
-      const newsAcknowledgement = element("acknowledge-news-off");
-      if (!newsAcknowledgement || newsAcknowledgement.checked !== true) {
-        status.textContent = "Backtest blocked: acknowledge that the economic news filter is not connected and will be OFF for this historical test.";
-        return;
-      }
-      let costs;
-      try { costs = readCosts(); }
-      catch (error) { status.textContent = error.message; return; }
       button.disabled = true;
       status.textContent = "Fetching and validating historical H1, M15 and M5 candles...";
       try {
         const marketData = window.GoldGuardMarketData;
-        const engine = window.GoldGuardBacktest;
-        const reporter = window.GoldGuardPerformanceReport;
-        if (!marketData || typeof marketData.fetchHistorical !== "function" ||
-            !engine || typeof engine.run !== "function" ||
-            !reporter || typeof reporter.create !== "function") {
-          throw new Error("Historical backtest components are not all connected.");
+        if (!marketData || typeof marketData.fetchHistorical !== "function") {
+          throw new Error("Historical market-data component is not connected.");
         }
         const newsBlocked = false;
         const fetched = await marketData.fetchHistorical(from, to, newsBlocked);
         if (!fetched || fetched.valid !== true) throw new Error(fetched && fetched.reason || "Historical data fetch failed.");
         const dataQuality = validateHistoricalQuality(fetched.data);
         renderDataQuality(dataQuality);
-        if (fetched.data.m5.some(candle => candle.Spread === null)) {
-          throw new Error("Backtest blocked: one or more M5 candles have missing historical spread.");
-        }
-        throw new Error(
-          "Backtest blocked: AlgoSpecial documents timestamps as broker server time, but the exact UTC offset and daylight-saving rules are not verified. Structural checks completed; timezone-dependent gap and session analysis, and performance backtesting, remain disabled until the provider's server-time rules are confirmed."
-        );
+        status.textContent =
+          "Structural validation completed for H1, M15 and M5. No performance backtest was run. AlgoSpecial's exact server-time UTC offset and daylight-saving rules remain unverified, so timezone-dependent gap/session analysis and performance backtesting remain disabled.";
+        renderSignal({
+          status: "WAIT",
+          reason: "Historical data structure checked only. Performance backtesting is disabled until provider server-time rules are verified."
+        });
       } catch (error) {
         clearPerformance();
-        status.textContent = "Backtest not completed: " + error.message;
+        status.textContent = "Historical data validation not completed: " + error.message;
       } finally {
         button.disabled = false;
       }
