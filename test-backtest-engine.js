@@ -499,6 +499,50 @@
 
   }
 
+  // Explicit no-lookahead regression: every candle supplied to a
+  // signal decision must have fully closed by that M5 decision time.
+  try {
+    let alignmentChecks = 0;
+    window.GoldGuardHistoricalIntegration = {
+      version: "NO_LOOKAHEAD_TEST",
+      analyze: function (data) {
+        const decisionTime = data.m5[data.m5.length - 1].timestampMs + 5 * 60 * 1000;
+        const frames = [
+          { name: "H1", candles: data.h1, duration: 60 * 60 * 1000 },
+          { name: "M15", candles: data.m15, duration: 15 * 60 * 1000 },
+          { name: "M5", candles: data.m5, duration: 5 * 60 * 1000 }
+        ];
+        const allClosed = frames.every(frame =>
+          frame.candles.every(candle =>
+            Number.isFinite(candle.timestampMs) &&
+            candle.timestampMs + frame.duration <= decisionTime
+          )
+        );
+        if (allClosed) alignmentChecks++;
+        return { status: "WAIT", result: { status: "WAIT" } };
+      }
+    };
+
+    const start = Date.UTC(2026, 0, 1);
+    const aligned = engine.run({
+      symbol: "XAUUSD",
+      h1: makeCandles(60, start, 60 * 60 * 1000),
+      m15: makeCandles(60, start, 15 * 60 * 1000),
+      m5: makeCandles(100, start, 5 * 60 * 1000),
+      newsBlocked: false,
+      executionCosts: makeExecutionCosts()
+    });
+    test(
+      "No-lookahead: only fully closed H1/M15/M5 candles reach signal analysis",
+      aligned.valid === true && alignmentChecks > 0
+    );
+  } catch (error) {
+    test("No-lookahead: only fully closed H1/M15/M5 candles reach signal analysis", false);
+    console.error("No-lookahead regression error:", error);
+  } finally {
+    window.GoldGuardHistoricalIntegration = originalIntegration;
+  }
+
   // Print results
 
   finish();
