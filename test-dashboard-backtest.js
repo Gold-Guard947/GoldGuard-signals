@@ -110,7 +110,21 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.match(nodes.get("historical-test-status").textContent, /Historical backtest completed/);
   assert.equal(signal.textContent, "WAIT", "Historical backtest must not be presented as a live signal");
   console.log("PASS: Dashboard runs backtest with explicit costs and renders its trade ledger");
-  console.log("PASSED: 3");
+
+  // A failed or invalid subsequent report must never leave the previous
+  // successful report visible as though it belonged to the new run.
+  context.window.GoldGuardPerformanceReport.create = () => ({
+    valid: false, reason: "Synthetic report validation failure for regression test."
+  });
+  await nodes.get("run-historical-test").handlers.click();
+  assert.equal(nodes.get("performance-results").hidden, true,
+    "Invalid report must remain hidden");
+  assert.equal(nodes.get("performance-trades-body").children.length, 0,
+    "Previous trade ledger must be cleared");
+  assert.match(nodes.get("historical-test-status").textContent, /Backtest not completed/,
+    "Invalid report must not be described as completed");
+  console.log("PASS: Invalid report cannot leave stale results or a false completion status");
+  console.log("PASSED: 4");
   console.log("FAILED: 0");
 })().catch(error => {
   console.error(error);
