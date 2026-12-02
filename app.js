@@ -96,12 +96,12 @@
     setText("performance-expectancy", report.grossExpectancyR === null ? "—" : report.grossExpectancyR + "R (gross)");
     setText("performance-factor", report.grossProfitFactor === null ? "—" : report.grossProfitFactor + " (gross)");
     setText("performance-drawdown", report.grossMaxDrawdownPercent === null ? "—" : report.grossMaxDrawdownPercent + "% (gross)");
-    setText("performance-return", report.grossReturnPercent === null ? "—" : report.grossReturnPercent + "% (gross)");
+    setText("performance-return", report.grossReturnPercent === null ? "—" : report.grossReturnPercent + "% (risk-normalized, gross)");
     setText("performance-commission", report.commission.total + " " + report.commission.currency);
     setText("performance-net", report.netMetricsAvailable
       ? "Net metrics available only under zero monetary commission in this model."
       : "NET METRICS WITHHELD — commission has not been converted into account currency.");
-    setText("performance-explanation", report.explanation);
+    setText("performance-explanation", report.explanation + " Equity return is risk-normalized at the engine risk setting; entered lot size affects commission only, not monetary P&L.");
     setText("performance-open-trade", backtest.openTrade
       ? "One position remains open at the end of the historical window; it is excluded from closed-trade statistics."
       : "No open position remains at the end of this historical window.");
