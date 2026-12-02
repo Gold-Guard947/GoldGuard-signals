@@ -888,6 +888,11 @@ footer {
     </div>
     <p class="note">Historical spread is taken from each M5 candle. The fallback spread field is intentionally not used. Broker-specific commission conversion and account-currency net P&amp;L are not yet supported.</p>
 
+    <label class="note" style="display:flex;align-items:flex-start;gap:10px;margin:14px 0">
+      <input id="acknowledge-news-off" type="checkbox" style="width:auto;min-width:18px;margin-top:3px">
+      <span>I understand that the economic news filter is NOT CONNECTED. This historical backtest will run with news blocking OFF, and its results must not be treated as news-filtered performance.</span>
+    </label>
+
     <button
       id="run-historical-test"
       type="button"
