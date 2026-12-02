@@ -82,6 +82,11 @@ const SUITES = [
     name: "Historical Data Validator V2.0",
     log: "historical-validator-v2.0-test.log",
     type: "historical-validator"
+  },
+  {
+    id: "out-of-sample-v1.0",
+    name: "Chronological Holdout Validation V1.0",
+    log: "out-of-sample-test.log"
   }
 ];
 
