@@ -141,6 +141,11 @@
       const to = toInput.value;
       if (!from || !to) { status.textContent = "Please select both dates."; return; }
       if (to < from) { status.textContent = "End date must be after start date."; return; }
+      const newsAcknowledgement = element("acknowledge-news-off");
+      if (!newsAcknowledgement || newsAcknowledgement.checked !== true) {
+        status.textContent = "Backtest blocked: acknowledge that the economic news filter is not connected and will be OFF for this historical test.";
+        return;
+      }
       let costs;
       try { costs = readCosts(); }
       catch (error) { status.textContent = error.message; return; }
