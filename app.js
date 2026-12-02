@@ -141,7 +141,6 @@
       { key: "m5", timeframe: "M5" }
     ];
     const results = {};
-    let totalGaps = 0;
     for (const frame of frames) {
       const converted = adapter.convertCandles(data[frame.key]);
       if (!converted || converted.valid !== true || !Array.isArray(converted.candles)) {
@@ -152,7 +151,7 @@
         timezone: "UTC",
         requireSpread: false,
         requireTickVolume: false,
-        maxGapChecks: 100000,
+        checkGaps: false,
         maxIssues: 5
       });
       if (!result || result.valid !== true || result.complete !== true) {
@@ -161,9 +160,12 @@
            result && result.warnings && result.warnings[0] || "unknown validation error"));
       }
       results[frame.timeframe] = result;
-      totalGaps += result.stats.detectedGaps;
     }
-    return { timeframes: results, totalGaps, timestampBasis: "UTC ASSUMPTION — PROVIDER TIMEZONE NOT INDEPENDENTLY VERIFIED" };
+    return {
+      timeframes: results,
+      timestampBasis: "BROKER SERVER TIME — EXACT UTC OFFSET AND DST RULES UNVERIFIED",
+      gapAssessment: "WITHHELD — TIMEZONE-DEPENDENT GAP CHECKS DISABLED"
+    };
   }
 
   function renderDataQuality(quality) {
@@ -172,11 +174,11 @@
     const rows = ["H1", "M15", "M5"].map(tf => {
       const stats = quality.timeframes[tf].stats;
       return tf + ": " + stats.candleCount + " candles; " +
-        stats.detectedGaps + " missing intervals; " +
         stats.missingSpread + " missing spreads; " +
         stats.missingTickVolume + " missing tick-volume values.";
     });
-    panel.textContent = quality.timestampBasis + ". " + rows.join(" ");
+    panel.textContent = quality.timestampBasis + ". " +
+      quality.gapAssessment + ". Structural checks only. " + rows.join(" ");
   }
 
   function connectHistoricalTest() {
@@ -197,11 +199,6 @@
       const newsAcknowledgement = element("acknowledge-news-off");
       if (!newsAcknowledgement || newsAcknowledgement.checked !== true) {
         status.textContent = "Backtest blocked: acknowledge that the economic news filter is not connected and will be OFF for this historical test.";
-        return;
-      }
-      const timestampAcknowledgement = element("acknowledge-timestamp-utc");
-      if (!timestampAcknowledgement || timestampAcknowledgement.checked !== true) {
-        status.textContent = "Backtest blocked: acknowledge that provider timestamps are currently interpreted as UTC, but AlgoSpecial's timezone has not been independently verified.";
         return;
       }
       let costs;
@@ -226,15 +223,9 @@
         if (fetched.data.m5.some(candle => candle.Spread === null)) {
           throw new Error("Backtest blocked: one or more M5 candles have missing historical spread.");
         }
-        if (dataQuality.totalGaps > 0) {
-          const gapAcknowledgement = element("acknowledge-data-gaps");
-          if (!gapAcknowledgement || gapAcknowledgement.checked !== true) {
-            status.textContent = "Backtest blocked: the validator found " + dataQuality.totalGaps +
-              " missing candle intervals across H1, M15 and M5. Review the data-quality summary, acknowledge that gaps may affect results, then run again.";
-            return;
-          }
-        }
-        status.textContent = "Historical candles passed structural validation. Running chronological backtest...";
+        throw new Error(
+          "Backtest blocked: AlgoSpecial documents timestamps as broker server time, but the exact UTC offset and daylight-saving rules are not verified. Structural checks completed; timezone-dependent gap and session analysis, and performance backtesting, remain disabled until the provider's server-time rules are confirmed."
+        );
         const backtest = engine.run({
           symbol: fetched.data.symbol,
           h1: fetched.data.h1,
