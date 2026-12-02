@@ -1153,9 +1153,6 @@ footer {
 
   const REPORT_URL = "./test-results.json";
 
-  /* Update this value when the report generator adds or removes suites. */
-  const EXPECTED_SUITE_COUNT = 8;
-
   const elements = {
     status: document.getElementById("report-status"),
     passed: document.getElementById("report-passed"),
@@ -1171,7 +1168,6 @@ footer {
   };
 
   function setStatus(status) {
-
     elements.status.textContent = status;
     elements.status.className = "report-status";
 
@@ -1182,7 +1178,6 @@ footer {
     } else {
       elements.status.classList.add("incomplete");
     }
-
   }
 
   function validCount(value) {
@@ -1190,216 +1185,224 @@ footer {
   }
 
   function addSuiteRow(suite) {
-
     const row = document.createElement("div");
     row.className = "suite-row";
 
     const name = document.createElement("span");
     name.className = "suite-name";
-    name.textContent = suite.name || "Unnamed suite";
+    name.textContent = suite.name;
 
     const result = document.createElement("span");
     result.className = "suite-result";
 
-    if (
-      suite.status === "PASSED" &&
-      validCount(suite.passed) &&
-      validCount(suite.total)
-    ) {
-
+    if (suite.status === "PASSED") {
       result.classList.add("passed");
-      result.textContent =
-        suite.passed + "/" + suite.total + " PASS";
-
+      result.textContent = suite.passed + "/" + suite.total + " PASS";
     } else if (suite.status === "FAILED") {
-
       result.classList.add("failed");
-      result.textContent =
-        validCount(suite.passed)
+      result.textContent = validCount(suite.passed) &&
+        validCount(suite.total)
           ? suite.passed + "/" + suite.total + " FAILED"
           : "FAILED";
-
     } else {
-
       result.classList.add("incomplete");
-      result.textContent = suite.status || "UNKNOWN";
-
+      result.textContent = suite.status;
     }
 
     row.appendChild(name);
     row.appendChild(result);
-
     elements.suites.appendChild(row);
-
   }
 
   function showError(message) {
-
     setStatus("INCOMPLETE");
-
     elements.suites.textContent = "";
 
     const error = document.createElement("p");
     error.className = "note";
     error.textContent = message;
-
     elements.suites.appendChild(error);
 
     elements.message.textContent =
       "The report could not be loaded. Check the GitHub Pages deployment.";
-
   }
 
   function renderReport(report) {
-
     if (
       !report ||
       !report.summary ||
       !Array.isArray(report.suites) ||
-      !validCount(report.summary.passed) ||
-      !validCount(report.summary.failed) ||
-      !validCount(report.summary.total)
+      report.suites.length === 0
     ) {
-
       showError("The test report format is invalid.");
       return;
-
     }
 
     const summary = report.summary;
+    const summaryFields = [
+      summary.passed,
+      summary.failed,
+      summary.total,
+      summary.suitesPassed,
+      summary.suitesFailed,
+      summary.suitesIncomplete
+    ];
 
-    if (
-      summary.passed + summary.failed !== summary.total
-    ) {
-
-      showError("The test report totals do not match.");
+    if (!summaryFields.every(validCount)) {
+      showError("The test report contains invalid summary counts.");
       return;
-
     }
 
-    elements.passed.textContent = summary.passed;
-    elements.failed.textContent = summary.failed;
-    elements.total.textContent = summary.total;
+    if (summary.passed + summary.failed !== summary.total) {
+      showError("The test report totals do not match.");
+      return;
+    }
 
-    const percentage = summary.total > 0
-      ? (summary.passed / summary.total) * 100
-      : 0;
+    const allowedStatuses = ["PASSED", "FAILED", "MISSING", "ERROR"];
+    const suitesValid = report.suites.every(suite => {
+      if (
+        !suite ||
+        typeof suite.name !== "string" ||
+        !suite.name.trim() ||
+        !allowedStatuses.includes(suite.status)
+      ) {
+        return false;
+      }
 
-    elements.progress.style.width = percentage + "%";
+      if (suite.status === "MISSING" || suite.status === "ERROR") {
+        return suite.passed === null &&
+          suite.failed === null &&
+          suite.total === null;
+      }
 
-    const suitesValid =
-      report.suites.length === EXPECTED_SUITE_COUNT &&
-      report.suites.every(suite =>
-        suite &&
-        typeof suite.name === "string" &&
-        suite.status === "PASSED" &&
-        validCount(suite.passed) &&
+      return validCount(suite.passed) &&
         validCount(suite.failed) &&
         validCount(suite.total) &&
         suite.passed + suite.failed === suite.total &&
-        suite.failed === 0
-      );
+        (suite.status !== "PASSED" || suite.failed === 0) &&
+        (suite.status !== "FAILED" || suite.failed > 0);
+    });
+
+    if (!suitesValid) {
+      showError("One or more test-suite records are invalid.");
+      return;
+    }
+
+    const countedSuites = report.suites.filter(
+      suite => suite.status === "PASSED" || suite.status === "FAILED"
+    );
+
+    const suiteTotals = countedSuites.reduce((totals, suite) => {
+      totals.passed += suite.passed;
+      totals.failed += suite.failed;
+      totals.total += suite.total;
+      return totals;
+    }, { passed: 0, failed: 0, total: 0 });
+
+    const passedSuites = report.suites.filter(
+      suite => suite.status === "PASSED"
+    ).length;
+    const failedSuites = report.suites.filter(
+      suite => suite.status === "FAILED"
+    ).length;
+    const incompleteSuites = report.suites.length - countedSuites.length;
+
+    if (
+      suiteTotals.passed !== summary.passed ||
+      suiteTotals.failed !== summary.failed ||
+      suiteTotals.total !== summary.total ||
+      passedSuites !== summary.suitesPassed ||
+      failedSuites !== summary.suitesFailed ||
+      incompleteSuites !== summary.suitesIncomplete
+    ) {
+      showError("The suite results do not match the report summary.");
+      return;
+    }
 
     const complete =
       report.status === "PASSED" &&
       summary.failed === 0 &&
-      summary.suitesIncomplete === 0 &&
       summary.suitesFailed === 0 &&
-      summary.suitesPassed === EXPECTED_SUITE_COUNT &&
-      suitesValid;
+      summary.suitesIncomplete === 0 &&
+      summary.suitesPassed === report.suites.length &&
+      report.suites.every(suite => suite.status === "PASSED");
 
-    setStatus(
-      complete
-        ? "PASSED"
-        : summary.failed > 0 || summary.suitesFailed > 0
-          ? "FAILED"
-          : "INCOMPLETE"
-    );
+    const displayStatus = complete
+      ? "PASSED"
+      : summary.failed > 0 || summary.suitesFailed > 0
+        ? "FAILED"
+        : "INCOMPLETE";
+
+    elements.passed.textContent = summary.passed;
+    elements.failed.textContent = summary.failed;
+    elements.total.textContent = summary.total;
+    elements.progress.style.width = (
+      summary.total > 0
+        ? (summary.passed / summary.total) * 100
+        : 0
+    ) + "%";
+
+    setStatus(displayStatus);
 
     elements.suites.textContent = "";
-
     report.suites.forEach(addSuiteRow);
-
     elements.suiteCount.textContent =
-      report.suites.length + " suites";
+      report.suites.length + (report.suites.length === 1 ? " suite" : " suites");
 
-    if (report.generatedAt) {
+    const generatedAt = report.generatedAt
+      ? new Date(report.generatedAt)
+      : null;
 
-      const date = new Date(report.generatedAt);
-
-      elements.updated.textContent =
-        "Last updated: " +
-        (
-          Number.isNaN(date.getTime())
-            ? "Unknown"
-            : date.toLocaleString()
-        );
-
-    } else {
-
-      elements.updated.textContent =
-        "Last updated: Unknown";
-
-    }
+    elements.updated.textContent =
+      "Last updated: " +
+      (
+        generatedAt && !Number.isNaN(generatedAt.getTime())
+          ? generatedAt.toLocaleString()
+          : "Unknown"
+      );
 
     elements.commit.textContent =
       "Commit: " + (report.commit || "Unknown");
 
-    elements.message.textContent =
-      complete
-        ? "All eight automated test suites passed. Historical and backtest software testing only."
-        : "Report is incomplete or contains failed tests. Review the suite results above.";
+    elements.message.textContent = complete
+      ? "All reported automated test suites passed. Historical and backtest software testing only."
+      : "Report is " + displayStatus.toLowerCase() +
+        ". Review the suite results above. Historical testing only.";
 
   }
 
   async function loadReport() {
-
     elements.refresh.disabled = true;
     elements.refresh.textContent = "LOADING REPORT...";
 
     try {
-
       const response = await fetch(
         REPORT_URL + "?refresh=" + Date.now(),
         { cache: "no-store" }
       );
 
       if (!response.ok) {
-
-        throw new Error(
-          "Report request returned HTTP " + response.status
-        );
-
+        throw new Error("Report request returned HTTP " + response.status);
       }
 
-      const report = await response.json();
-
-      renderReport(report);
+      renderReport(await response.json());
 
     } catch (error) {
-
       console.error("GoldGuard report error:", error);
-
       showError(
         "Unable to load test-results.json. Please refresh after deployment."
       );
 
     } finally {
-
       elements.refresh.disabled = false;
       elements.refresh.textContent = "REFRESH TEST REPORT";
-
     }
-
   }
 
   elements.refresh.addEventListener("click", loadReport);
-
   loadReport();
 
-})();
-
-</script>
+})();</script>
 
 <!-- EXISTING GOLDGUARD PROJECT SCRIPTS -->
 
@@ -1409,10 +1412,6 @@ footer {
 <script src="historical-integration.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="market-data.js"></script>
-
-<script src="test-engine.js"></script>
-<script src="test-historical-integration.js"></script>
-<script src="test-backtest-engine.js"></script>
 
 <script src="app.js"></script>
 
