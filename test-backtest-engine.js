@@ -506,17 +506,22 @@
     window.GoldGuardHistoricalIntegration = {
       version: "NO_LOOKAHEAD_TEST",
       analyze: function (data) {
-        const decisionTime = data.m5[data.m5.length - 1].timestampMs + 5 * 60 * 1000;
+        const toMs = candle => Date.parse(candle.Timestamp.replace(
+          /^(\\d{4})\\.(\\d{2})\\.(\\d{2}) /,
+          "$1-$2-$3T"
+        ) + "Z");
+        const decisionTime = toMs(data.m5[data.m5.length - 1]) + 5 * 60 * 1000;
         const frames = [
           { name: "H1", candles: data.h1, duration: 60 * 60 * 1000 },
           { name: "M15", candles: data.m15, duration: 15 * 60 * 1000 },
           { name: "M5", candles: data.m5, duration: 5 * 60 * 1000 }
         ];
         const allClosed = frames.every(frame =>
-          frame.candles.every(candle =>
-            Number.isFinite(candle.timestampMs) &&
-            candle.timestampMs + frame.duration <= decisionTime
-          )
+          frame.candles.every(candle => {
+            const candleTime = toMs(candle);
+            return Number.isFinite(candleTime) &&
+              candleTime + frame.duration <= decisionTime;
+          })
         );
         if (allClosed) alignmentChecks++;
         return { status: "WAIT", result: { status: "WAIT" } };
