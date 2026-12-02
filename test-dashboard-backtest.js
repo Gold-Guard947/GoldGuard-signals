@@ -8,14 +8,16 @@ const app = fs.readFileSync("app.js", "utf8");
 
 const requiredIds = [
   "cost-point-size", "cost-slippage", "cost-commission", "cost-currency",
-  "cost-mode", "cost-lots", "acknowledge-news-off", "run-historical-test", "performance-results",
+  "cost-mode", "cost-lots", "acknowledge-news-off", "acknowledge-timestamp-utc",
+  "acknowledge-data-gaps", "historical-data-quality", "run-historical-test", "performance-results",
   "performance-status", "performance-trades-body", "historical-test-status"
 ];
 for (const id of requiredIds) {
   assert.ok(html.includes('id="' + id + '"'), "Dashboard is missing element " + id);
 }
-assert.ok(html.indexOf('src="performance-report.js"') < html.indexOf('src="app.js"'),
-  "Performance report module must load before app.js");
+assert.ok(html.indexOf('src="performance-report.js"') < html.indexOf('src="historical-data-validator-v2.0.js"') &&
+  html.indexOf('src="historical-data-validator-v2.0.js"') < html.indexOf('src="app.js"'),
+  "Historical quality validator must load before app.js");
 assert.ok(app.includes("engine.run("), "Dashboard must call the historical backtest engine");
 assert.ok(app.includes("reporter.create(backtest)"), "Dashboard must validate the backtest ledger");
 assert.ok(app.includes("NET METRICS WITHHELD"), "Dashboard must clearly withhold unverified net metrics");
@@ -36,6 +38,9 @@ function node(id, value) {
 }
 node("run-historical-test");
 node("acknowledge-news-off").checked = false;
+node("acknowledge-timestamp-utc").checked = false;
+node("acknowledge-data-gaps").checked = false;
+node("historical-data-quality");
 node("test-from", "2026-10-26");
 node("test-to", "2026-10-30");
 node("historical-test-status");
@@ -58,6 +63,7 @@ const reason = { textContent: "" };
 const metricNodes = Array.from({length:4}, () => ({textContent:""}));
 let capturedCosts = null;
 let engineCalls = 0;
+let detectedGaps = 0;
 const trade = {
   direction:"BUY", entryTime:"2026.10.26 10:00:00", exitTime:"2026.10.26 10:15:00",
   outcome:"WIN", rMultiple:2, entry:4000, exitPrice:4020,
@@ -76,6 +82,21 @@ const context = {
   },
   window: {
     GoldGuardHistoricalIntegration: { analyze(){ return {status:"WAIT",reason:"test"}; } },
+    GoldGuardDataAdapter: {
+      convertCandles(rows) {
+        return {valid:true,candles:rows.map((c,i)=>({
+          timestampMs:Date.UTC(2026,9,26,10,i*5),open:2000,high:2005,low:1995,close:2002,
+          spread:c.Spread,tickVolume:10
+        }))};
+      }
+    },
+    GoldGuardHistoricalDataValidatorV20: {
+      validate(candles, timeframe) {
+        return {valid:true,complete:true,status:detectedGaps ? "WARNING" : "PASS",
+          stats:{candleCount:candles.length,detectedGaps:timeframe==="M5"?detectedGaps:0,missingSpread:0,missingTickVolume:0},
+          errors:[],warnings:[]};
+      }
+    },
     GoldGuardMarketData: {
       async fetchHistorical() {
         return {valid:true,data:{symbol:"XAUUSD",h1:[{}],m15:[{}],m5:[{Spread:20}],newsBlocked:false},
@@ -107,15 +128,28 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.match(nodes.get("historical-test-status").textContent, /Backtest blocked: acknowledge/);
   nodes.get("acknowledge-news-off").checked = true;
   await nodes.get("run-historical-test").handlers.click();
-  assert.equal(engineCalls, 1, "Dashboard should run the backtest engine after explicit acknowledgement");
+  assert.equal(engineCalls, 0, "UTC assumption must be acknowledged before validation");
+  assert.match(nodes.get("historical-test-status").textContent, /timestamps are currently interpreted as UTC/);
+  nodes.get("acknowledge-timestamp-utc").checked = true;
+  await nodes.get("run-historical-test").handlers.click();
+  assert.equal(engineCalls, 1, "Dashboard should run the backtest engine after explicit data assumptions are acknowledged");
   assert.equal(capturedCosts.pointSize, 0.01);
   assert.equal(capturedCosts.lots, 0.01);
   assert.equal(nodes.get("performance-results").hidden, false);
   assert.equal(nodes.get("performance-trades-body").children.length, 1);
   assert.match(nodes.get("historical-test-status").textContent, /Historical backtest completed/);
   assert.equal(signal.textContent, "WAIT", "Historical backtest must not be presented as a live signal");
-  console.log("PASS: Dashboard requires explicit acknowledgement that news blocking is OFF");
-  console.log("PASS: Dashboard runs backtest with explicit costs and renders its trade ledger");
+  assert.match(nodes.get("historical-data-quality").textContent, /UTC ASSUMPTION/);
+  console.log("PASS: Dashboard reports timeframe-level data quality and UTC assumption");
+
+  detectedGaps = 2;
+  await nodes.get("run-historical-test").handlers.click();
+  assert.equal(engineCalls, 1, "Detected gaps must block until acknowledged");
+  assert.match(nodes.get("historical-test-status").textContent, /2 missing candle intervals/);
+  nodes.get("acknowledge-data-gaps").checked = true;
+  await nodes.get("run-historical-test").handlers.click();
+  assert.equal(engineCalls, 2, "Gap acknowledgement allows a clearly qualified historical run");
+  console.log("PASS: Detected candle gaps require explicit acknowledgement");
 
   // A failed or invalid subsequent report must never leave the previous
   // successful report visible as though it belonged to the new run.
@@ -123,6 +157,7 @@ vm.runInNewContext(app, context, {filename:"app.js"});
     valid: false, reason: "Synthetic report validation failure for regression test."
   });
   await nodes.get("run-historical-test").handlers.click();
+  assert.equal(engineCalls, 3);
   assert.equal(nodes.get("performance-results").hidden, true,
     "Invalid report must remain hidden");
   assert.equal(nodes.get("performance-trades-body").children.length, 0,
@@ -130,7 +165,7 @@ vm.runInNewContext(app, context, {filename:"app.js"});
   assert.match(nodes.get("historical-test-status").textContent, /Backtest not completed/,
     "Invalid report must not be described as completed");
   console.log("PASS: Invalid report cannot leave stale results or a false completion status");
-  console.log("PASSED: 5");
+  console.log("PASSED: 7");
   console.log("FAILED: 0");
 })().catch(error => {
   console.error(error);
