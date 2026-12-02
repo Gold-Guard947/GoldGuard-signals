@@ -18,12 +18,17 @@
     const ms=Date.parse(value+"T00:00:00Z");
     return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===value ? ms : null;
   }
-  function run(data, windows) {
+  function run(data, windows, options) {
     if (!data || !Array.isArray(data.h1) || !Array.isArray(data.m15) || !Array.isArray(data.m5))
       return invalid("Complete H1, M15 and M5 historical candle arrays are required.");
     if (typeof data.newsBlocked!=="boolean") return invalid("News status must be explicitly defined.");
     if (!Array.isArray(windows) || windows.length<2)
       return invalid("At least two separate chronological out-of-sample windows are required.");
+    const minimumClosedTrades = options && options.minimumClosedTrades !== undefined
+      ? options.minimumClosedTrades : 30;
+    if (!Number.isInteger(minimumClosedTrades) || minimumClosedTrades < 1) {
+      return invalid("minimumClosedTrades must be a positive integer.");
+    }
     const engine=typeof window!=="undefined" && window.GoldGuardBacktest;
     const reporter=typeof window!=="undefined" && window.GoldGuardPerformanceReport;
     if (!engine || typeof engine.run!=="function" || !reporter || typeof reporter.create!=="function")
@@ -62,10 +67,24 @@
       const report=reporter.create(backtest);
       if (!report || report.valid!==true)
         return invalid(id+" report failed: "+(report && report.reason || "unknown report error"));
+      const closedTrades = backtest.totalTrades;
+      if (!Number.isInteger(closedTrades) || closedTrades < 0) {
+        return invalid(id + " returned an invalid closed-trade count.");
+      }
+      const sampleSizeStatus = closedTrades >= minimumClosedTrades
+        ? "MINIMUM_SAMPLE_THRESHOLD_MET" : "INSUFFICIENT_SAMPLE_SIZE";
       folds.push({
         id, start:w.start, endExclusive:w.end,
         candleCounts:{h1:slice.h1.length,m15:slice.m15.length,m5:slice.m5.length},
-        closedTrades:backtest.totalTrades, report,
+        closedTrades, report,
+        sampleSize: {
+          minimumClosedTrades,
+          actualClosedTrades: closedTrades,
+          status: sampleSizeStatus,
+          warning: sampleSizeStatus === "INSUFFICIENT_SAMPLE_SIZE"
+            ? "Too few closed trades for the configured minimum sample threshold. Do not treat this fold as reliable evidence of strategy performance."
+            : "Configured minimum trade-count threshold met; this alone does not establish statistical significance or profitability."
+        },
         assumptions:[
           "Only candles in this fold's [start, end) interval are passed to the engine.",
           "Engine warm-up occurs inside this fold; no earlier-fold candles are borrowed.",
