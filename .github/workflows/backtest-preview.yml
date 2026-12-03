@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - backtest-v1.1
+      - historical-data-verification-v1
     paths-ignore:
       - test-results.json
 
@@ -33,6 +34,8 @@ jobs:
           set -e
 
           node --check market-data.js
+          node --check historical-data-verification-v1.0.js
+          node --check test-data-verification-v1.0.js
           node --check test-market-data-v1.3.js
           node --check generate-test-report.js
           node --check performance-report.js
@@ -44,6 +47,8 @@ jobs:
           node --check test-backtest-advanced.js
 
           test -f market-data.js
+          test -f historical-data-verification-v1.0.js
+          test -f test-data-verification-v1.0.js
           test -f test-market-data-v1.3.js
           test -f data-adapter.js
           test -f historical-integration.js
@@ -87,6 +92,7 @@ jobs:
           }
 
           run_test "Market Data Integrity V1.3" "market-data-v1.3-test.log" node test-market-data-v1.3.js
+          run_test "Historical Data Verification V1.0" "data-verification-v1.0-test.log" node test-data-verification-v1.0.js
           run_test "Historical Integration" "historical-integration-test.log" node test-historical-integration.js
           run_test "Backtest Regression V1.3" "backtest-regression-test.log" node test-backtest-node.js
           run_test "Backtest Engine V1.2" "backtest-v1.2-test.log" node test-backtest-engine.js
