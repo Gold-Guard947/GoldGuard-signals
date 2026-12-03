@@ -76,9 +76,10 @@ function verifyCandles(timeframe, candles) {
       }
     }
 
-    if (previous === null || timestamp > previous.timestamp) {
-      previous = { timestamp, index, label: candle.Timestamp };
-    }
+    // Compare each valid row with the immediately preceding valid input row.
+    // Do not retain the maximum timestamp: doing so can hide a duplicate after
+    // an out-of-order row (for example 10:05, 10:00, 10:05).
+    previous = { timestamp, index, label: candle.Timestamp };
   });
 
   return {
