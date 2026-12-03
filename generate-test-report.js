@@ -78,6 +78,11 @@ const SUITES = [
     log: "market-data-v1.3-test.log"
   },
   {
+    id: "data-verification-v1.0",
+    name: "Historical Data Verification V1.0",
+    log: "data-verification-v1.0-test.log"
+  },
+  {
     id: "historical-validator-v2.0",
     name: "Historical Data Validator V2.0",
     log: "historical-validator-v2.0-test.log",
