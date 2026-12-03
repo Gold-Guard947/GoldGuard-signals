@@ -49,6 +49,15 @@ test("detects out-of-order labels", () => {
   const r = verifyCandles("M5", [row("2026.10.26 10:05:00"), row("2026.10.26 10:00:00")]);
   assert.equal(r.issues[0].code, "OUT_OF_ORDER");
 });
+test("detects duplicate after an out-of-order row", () => {
+  const r = verifyCandles("M5", [
+    row("2026.10.26 10:05:00"),
+    row("2026.10.26 10:00:00"),
+    row("2026.10.26 10:05:00")
+  ]);
+  assert.equal(r.issues.some(x => x.code === "OUT_OF_ORDER"), true);
+  assert.equal(r.issues.some(x => x.code === "DUPLICATE_WALL_CLOCK_LABEL"), true);
+});
 test("reports missing intervals without treating ordinary gaps as malformed", () => {
   const r = verifyCandles("M5", [row("2026.10.26 10:00:00"), row("2026.10.26 10:15:00")]);
   assert.equal(r.valid, true);
