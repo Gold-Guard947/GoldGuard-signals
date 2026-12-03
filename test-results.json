@@ -1,17 +1,17 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-03T05:19:39.016Z",
-  "commit": "46e4660aba77400b04df76fc6dde1ad108427819",
-  "workflowRunId": "47041739361",
-  "workflowRunNumber": "69",
+  "generatedAt": "2026-12-03T05:34:32.397Z",
+  "commit": "ea8412f4876fb788e38e447de9676b324397acff",
+  "workflowRunId": "47043559005",
+  "workflowRunNumber": "76",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
-    "passed": 179,
+    "passed": 200,
     "failed": 0,
-    "total": 179,
-    "suitesPassed": 12,
+    "total": 200,
+    "suitesPassed": 13,
     "suitesFailed": 0,
     "suitesIncomplete": 0
   },
@@ -114,6 +114,16 @@
       "passed": 11,
       "failed": 0,
       "total": 11,
+      "error": null
+    },
+    {
+      "id": "data-verification-v1.0",
+      "name": "Historical Data Verification V1.0",
+      "log": "data-verification-v1.0-test.log",
+      "status": "PASSED",
+      "passed": 21,
+      "failed": 0,
+      "total": 21,
       "error": null
     },
     {
