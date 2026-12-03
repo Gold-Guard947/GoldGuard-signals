@@ -77,3 +77,18 @@ GoldGuard remains historical / preview mode. No live account connection, automat
 The repository now includes `historical-data-verification-v1.0.js` and its regression suite. It checks M5, M15 and H1 provider wall-clock labels for parse validity, interval boundaries, duplicates, chronological order, irregular deltas and missing intervals. The suite is included in the main-branch workflow and test report.
 
 **Scope limitation:** this is structural wall-clock validation only. It does not establish the provider timezone, UTC offset, historical DST rules, candle open/close convention, OHLC price basis, spread units or feed identity. Its timestamp arithmetic must not be treated as UTC conversion. It does not authorize performance backtesting or live trading.
+
+## Public AlgoSpecial documentation review — 2026-12-03
+
+The public documentation was rechecked on 2026-12-03:
+
+- The [XAUUSD API guide](https://www.algospecial.com/data-api/xauusd/) identifies `Timestamp` as broker-server time, says XAUUSD prices are stored to three decimal places, and describes `Spread` as broker points where available.
+- The [CSV/JSON field guide](https://www.algospecial.com/data-api/csv-json/) also says timestamps are broker-server time, with numeric integer `TickVolume` and `Spread` fields; it notes legacy feeds can return zero where those fields were not present.
+- The [general API overview](https://www.algospecial.com/data-api/) currently describes the anonymous preview as limited to 2,000 rows and 31 days.
+- The dedicated [XAUUSD guide](https://www.algospecial.com/data-api/xauusd/) and [CSV/JSON guide](https://www.algospecial.com/data-api/csv-json/) currently describe a 50,000-row and 366-day maximum.
+
+**Documentation conflict:** the general API overview and dedicated XAUUSD/CSV guides disagree about request limits. GoldGuard therefore retains the stricter 2,000-row / 31-day cap until the provider confirms the applicable limit for the exact endpoint/account tier in writing.
+
+**Still not established by the public pages:** exact broker-server timezone and UTC offset, historical DST schedule, whether timestamps label candle open or close, underlying broker/feed identity, whether the XAUUSD feed matches Exness Standard, and the precise point-size conversion needed to turn spread points into price units. “Broker points” is not sufficient by itself to calculate monetary execution cost without the relevant symbol specification.
+
+The public quality score is a structural quality measure, not proof of broker equivalence or strategy profitability. The timezone and price/cost release gates remain blocked.
