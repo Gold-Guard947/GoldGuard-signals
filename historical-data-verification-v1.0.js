@@ -37,6 +37,7 @@ function verifyCandles(timeframe, candles) {
   const issues = [];
   const gaps = [];
   let previous = null;
+  const seenTimestamps = new Map();
   let checked = 0;
 
   candles.forEach((candle, index) => {
@@ -54,15 +55,28 @@ function verifyCandles(timeframe, candles) {
       issues.push({ code: "OFF_INTERVAL_BOUNDARY", index, value: candle.Timestamp, expectedMinutes: interval });
     }
 
+    if (seenTimestamps.has(timestamp)) {
+      issues.push({
+        code: "DUPLICATE_WALL_CLOCK_LABEL",
+        index,
+        value: candle.Timestamp,
+        firstIndex: seenTimestamps.get(timestamp)
+      });
+    } else {
+      seenTimestamps.set(timestamp, index);
+    }
+
     if (previous !== null) {
       const delta = timestamp - previous.timestamp;
       if (delta <= 0) {
-        issues.push({
-          code: delta === 0 ? "DUPLICATE_WALL_CLOCK_LABEL" : "OUT_OF_ORDER",
-          index,
-          value: candle.Timestamp,
-          previous: previous.label
-        });
+        if (delta < 0) {
+          issues.push({
+            code: "OUT_OF_ORDER",
+            index,
+            value: candle.Timestamp,
+            previous: previous.label
+          });
+        }
       } else if (delta % (interval * 60000) !== 0) {
         issues.push({ code: "IRREGULAR_INTERVAL_DELTA", index, value: candle.Timestamp, deltaMinutes: delta / 60000 });
       } else if (delta > interval * 60000) {
