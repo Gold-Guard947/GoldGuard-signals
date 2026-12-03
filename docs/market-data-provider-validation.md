@@ -7,8 +7,8 @@ This document records what the current GoldGuard implementation actually does an
 ## Current repository baseline
 
 - Default branch: `main`
-- Baseline commit: `95f56c1b523889744f1161ef4479912046e38020`
-- Latest published automated report at this baseline: 179 passed, 0 failed, 12 suites passed (Actions run #68).
+- Latest verified main commit: `ea8412f4876fb788e38e447de9676b324397acff`
+- Latest automated report: 200 passed, 0 failed, 13 suites passed (Actions run #76, 2026-12-03).
 - These are software tests. They are not evidence of market-data accuracy, strategy profitability, or live trading readiness.
 
 ## Current AlgoSpecial adapter behavior
@@ -71,3 +71,9 @@ Until Gates A–E are complete, provider data may be inspected and structurally 
 ## Safety boundary
 
 GoldGuard remains historical / preview mode. No live account connection, automated order execution, or production signal activation is authorized by this validation document.
+
+## Historical Data Verification Engine V1.0
+
+The repository now includes `historical-data-verification-v1.0.js` and its regression suite. It checks M5, M15 and H1 provider wall-clock labels for parse validity, interval boundaries, duplicates, chronological order, irregular deltas and missing intervals. The suite is included in the main-branch workflow and test report.
+
+**Scope limitation:** this is structural wall-clock validation only. It does not establish the provider timezone, UTC offset, historical DST rules, candle open/close convention, OHLC price basis, spread units or feed identity. Its timestamp arithmetic must not be treated as UTC conversion. It does not authorize performance backtesting or live trading.
