@@ -78,17 +78,21 @@ The repository now includes `historical-data-verification-v1.0.js` and its regre
 
 **Scope limitation:** this is structural wall-clock validation only. It does not establish the provider timezone, UTC offset, historical DST rules, candle open/close convention, OHLC price basis, spread units or feed identity. Its timestamp arithmetic must not be treated as UTC conversion. It does not authorize performance backtesting or live trading.
 
-## Previously recorded AlgoSpecial documentation findings — recheck pending
+## AlgoSpecial public documentation review — 2026-12-03
 
-The repository's prior documentation review recorded the following claims from these provider pages. A fresh page retrieval was not available during this update, so treat these as previously recorded findings pending direct provider confirmation:
+The public pages were retrieved during this review:
 
-- The [XAUUSD API guide](https://www.algospecial.com/data-api/xauusd/) identifies `Timestamp` as broker-server time, says XAUUSD prices are stored to three decimal places, and describes `Spread` as broker points where available.
-- The [CSV/JSON field guide](https://www.algospecial.com/data-api/csv-json/) also says timestamps are broker-server time, with numeric integer `TickVolume` and `Spread` fields; it notes legacy feeds can return zero where those fields were not present.
-- The [general API overview](https://www.algospecial.com/data-api/) currently describes the anonymous preview as limited to 2,000 rows and 31 days.
-- The dedicated [XAUUSD guide](https://www.algospecial.com/data-api/xauusd/) and [CSV/JSON guide](https://www.algospecial.com/data-api/csv-json/) currently describe a 50,000-row and 366-day maximum.
+- The [XAUUSD API guide](https://www.algospecial.com/data-api/xauusd/) documents XAUUSD from M1 through MN1, describes `Timestamp` as broker-server time, says prices are returned at the source feed's three-decimal precision, and describes `Spread` as broker points where available. It states a 50,000-row / 366-day request limit for the XAUUSD endpoint. [Source](https://www.algospecial.com/data-api/xauusd/)
+- The [general API overview](https://www.algospecial.com/data-api/) describes the anonymous preview as limited to 2,000 rows and 31 days. [Source](https://www.algospecial.com/data-api/)
+- The [CSV/JSON guide](https://www.algospecial.com/data-api/csv-json/) repeats broker-server timestamps, integer TickVolume and Spread fields, legacy zero values, and the 50,000-row / 366-day cap. [Source](https://www.algospecial.com/data-api/csv-json/)
+- The [XAUUSD M30 dataset blog example](https://www.algospecial.com/blogs/xauusd-historical-dataset-free-download.php) labels its sample timestamp as bar close and describes Spread 240 as 2.4 in retail terms. This is a specific M30 example, not sufficient evidence that every API timeframe uses close-labelled bars or the same spread scale. [Source](https://www.algospecial.com/blogs/xauusd-historical-dataset-free-download.php)
 
-**Documentation conflict (previously recorded):** the general API overview and dedicated XAUUSD/CSV guides disagree about request limits. The current retrieval attempt could not independently reopen those pages. GoldGuard therefore retains the stricter 2,000-row / 31-day cap until the provider confirms the applicable limit for the exact endpoint/account tier in writing.
+**Documentation conflicts and unresolved details**
 
-**Still not established by the public pages:** exact broker-server timezone and UTC offset, historical DST schedule, whether timestamps label candle open or close, underlying broker/feed identity, whether the XAUUSD feed matches Exness Standard, and the precise point-size conversion needed to turn spread points into price units. “Broker points” is not sufficient by itself to calculate monetary execution cost without the relevant symbol specification.
+1. The general API overview says 2,000 rows / 31 days, while the dedicated XAUUSD and CSV/JSON guides say 50,000 rows / 366 days. The adapter retains the conservative 2,000-row / 31-day cap until the provider confirms which limit applies to our exact endpoint and access tier.
+2. All retrieved guides call timestamps broker-server time, but none of these pages states the exact IANA timezone, UTC offset, or historical DST schedule. We cannot convert to UTC or map London/New York sessions reliably yet.
+3. A blog sample labels M30 timestamps as bar-close time, but the API guide does not define the candle timestamp convention for all requested timeframes. Provider confirmation is still required.
+4. The documentation says Spread is in broker points, but does not establish the precise XAUUSD point-size conversion and execution-feed semantics for our API response. The M30 blog's 240 → 2.4 example is not enough to apply a universal conversion to M5/M15/H1.
+5. No retrieved page identifies the underlying broker/feed or proves equivalence to Exness Standard.
 
-The previously recorded public quality score is a structural quality measure, not proof of broker equivalence or strategy profitability. Recheck the provider pages and obtain written confirmation before relying on any of these claims. The timezone and price/cost release gates remain blocked.
+The public quality report is a structural quality measure, not proof of broker equivalence or strategy profitability. Preserve missing/legacy zero spread as unverified rather than converting it into a trusted cost. Gates B and C remain blocked; no performance backtest or live signal authorization is granted.
