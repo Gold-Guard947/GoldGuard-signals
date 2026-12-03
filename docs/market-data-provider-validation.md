@@ -1,0 +1,73 @@
+# Market-data provider validation gate
+
+Status: **BLOCKED — provider semantics not yet verified**
+
+This document records what the current GoldGuard implementation actually does and what must be established before historical performance results can be trusted. It does not certify either provider.
+
+## Current repository baseline
+
+- Default branch: `main`
+- Baseline commit: `95f56c1b523889744f1161ef4479912046e38020`
+- Latest published automated report at this baseline: 179 passed, 0 failed, 12 suites passed (Actions run #68).
+- These are software tests. They are not evidence of market-data accuracy, strategy profitability, or live trading readiness.
+
+## Current AlgoSpecial adapter behavior
+
+The current `market-data.js` implementation:
+
+- Requests XAUUSD H1, M15 and M5 from `https://www.algospecial.com/api/ohlc.php`.
+- Accepts date ranges up to 31 calendar days.
+- Applies a conservative 2,000-row response cap.
+- Parses provider timestamp strings as calendar components and converts them to UTC milliseconds for ordering checks.
+- Validates positive OHLC values and OHLC relationships.
+- Preserves absent spread and tick-volume fields as `null`; it does not replace them with zero.
+- Returns a historical-only result and does not execute trades.
+- Suppresses a BUY/SELL preview and returns WAIT when any M5 spread is missing.
+
+**Important limitation:** parsing a timestamp as UTC for ordering does not prove that the provider timestamp is UTC. The provider describes timestamps as broker-server time. The exact timezone, historical UTC offsets and daylight-saving rules have not been established. Do not interpret the current timestamp parser as a verified timezone conversion.
+
+## Provider facts still required
+
+### AlgoSpecial — required before performance backtesting
+
+1. Exact timezone / UTC offset used by XAUUSD timestamps.
+2. Historical daylight-saving schedule and dates when offsets changed.
+3. Whether each timestamp labels candle open or candle close.
+4. OHLC price basis: Bid, Ask, midpoint, or another basis.
+5. Spread unit and scale (points, fractional points, or price units), plus symbol point size.
+6. Meaning of zero, null and omitted spread values.
+7. Feed / broker identity and whether it represents Exness Standard execution conditions.
+8. Confirmed endpoint row limits and maximum date range for each timeframe.
+9. Whether the public quality report covers the entire available dataset or only a sample.
+
+### FDN — potential supplementary source only
+
+Do not treat FDN as an XAUUSD intraday replacement until it supplies a real XAUUSD M1/M5/M15/H1 sample and documents timestamp, price basis, spread and feed semantics.
+
+Its supplied coverage summary may still justify separate evaluation for economic-calendar data and major forex pairs. Validate each endpoint independently.
+
+## Required verification procedure
+
+1. Preserve raw provider responses unchanged with request parameters and retrieval timestamps.
+2. Record provider symbol, timeframe, date range, endpoint and documented schema.
+3. Validate timestamp format, timezone conversion and candle boundary alignment independently for M5, M15 and H1.
+4. Check strict chronology, duplicate timestamps, missing intervals, OHLC relationships and price precision.
+5. Preserve missing spreads as missing. Never substitute zero or silently forward-fill.
+6. Establish spread units and convert only after point size and price basis are confirmed.
+7. Compare overlapping dates against an independent broker export where available; label differences rather than forcing a match.
+8. Keep structural data-quality results separate from strategy performance metrics.
+9. Run the complete existing regression suite after any implementation change.
+
+## Release gates
+
+- **Gate A — Schema:** documented fields and endpoint limits confirmed.
+- **Gate B — Time:** timezone, DST history and candle open/close convention independently verified.
+- **Gate C — Price/cost:** OHLC basis, spread units and missing-value policy verified.
+- **Gate D — Cross-check:** overlapping samples compared against an independent source.
+- **Gate E — Regression:** all automated tests pass on the proposed commit.
+
+Until Gates A–E are complete, provider data may be inspected and structurally validated, but must not be used to claim verified historical strategy performance or to enable live signals.
+
+## Safety boundary
+
+GoldGuard remains historical / preview mode. No live account connection, automated order execution, or production signal activation is authorized by this validation document.
