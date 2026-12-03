@@ -68,16 +68,14 @@ function verifyCandles(timeframe, candles) {
 
     if (previous !== null) {
       const delta = timestamp - previous.timestamp;
-      if (delta <= 0) {
-        if (delta < 0) {
-          issues.push({
-            code: "OUT_OF_ORDER",
-            index,
-            value: candle.Timestamp,
-            previous: previous.label
-          });
-        }
-      } else if (delta % (interval * 60000) !== 0) {
+      if (delta < 0) {
+        issues.push({
+          code: "OUT_OF_ORDER",
+          index,
+          value: candle.Timestamp,
+          previous: previous.label
+        });
+      } else if (delta > 0 && delta % (interval * 60000) !== 0) {
         issues.push({ code: "IRREGULAR_INTERVAL_DELTA", index, value: candle.Timestamp, deltaMinutes: delta / 60000 });
       } else if (delta > interval * 60000) {
         gaps.push({
