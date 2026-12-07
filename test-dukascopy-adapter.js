@@ -32,7 +32,7 @@ assert.equal(alignment.counts.bidOnly,1);
 assert.throws(()=>adapter.alignBidAsk(bid,dataset("ask","M15",[row(0)])),/timeframes do not match/);
 assert.throws(()=>adapter.alignBidAsk(bid,dataset("ask","M5",[row(0,{open:3999,high:4005,low:3994,close:4001})])),/must not be below/);
 const ticks=adapter.normalizeTicks([{timestamp:base,bid:4000,ask:4000.2},{timestamp:base+1,bid:4000.1,ask:4000.4}]);
-assert.equal(ticks[0].spread,0.2);
+assert.ok(Math.abs(ticks[0].spread - 0.2) < 1e-9, "spread calculation tolerates IEEE-754 floating-point representation");
 assert.throws(()=>adapter.normalizeTicks([{timestamp:base,bid:4001,ask:4000}]),/Crossed quote/);
 assert.throws(()=>adapter.normalizeTicks([{timestamp:base,bid:4000,ask:4001},{timestamp:base,bid:4000,ask:4001}]),/unique and increasing/);
 const gaps=adapter.summarizeGaps(bid);
