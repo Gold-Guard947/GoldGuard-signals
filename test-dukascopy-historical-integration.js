@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const adapter = require("./dukascopy-adapter.js");
 const integration = require("./dukascopy-historical-integration.js");
+const realValidator = require("./historical-data-validator-v2.0.js");
 const start = Date.UTC(2026, 9, 26);
 function candle(offset, delta) {
   const d = delta || 0;
@@ -29,12 +30,18 @@ const validator = {
 const bundle = makeBundle();
 const validated = integration.validateBundle(bundle, validator);
 assert.equal(validated.valid, true);
-assert.equal(validated.status, "VALIDATED");
+assert.equal(validated.status, "VALIDATED_WITH_WARNINGS");
+assert.equal(validated.results.H1BID.version, "2.0");
+assert.ok(validated.warnings.length > 0);
 assert.equal(Object.keys(validated.results).length, 6);
 assert.equal(validated.executionEnabled, false);
 assert.throws(() => integration.validateBundle(bundle, null), /Validator V2.0 is unavailable/);
 assert.throws(() => integration.validateBundle(null, validator), /normalized Dukascopy/);
 assert.throws(() => integration.validateBundle({...bundle,timeframes:{}}, validator), /no matched/);
+const realValidated = integration.validateBundle(bundle, realValidator);
+assert.equal(realValidated.valid, true);
+assert.equal(realValidated.status, "VALIDATED_WITH_WARNINGS");
+assert.equal(realValidated.results.M5ASK.version, "2.0");
 const badValidator = {validate:()=>({valid:false,complete:true,status:"FAIL"})};
 assert.equal(integration.validateBundle(bundle,badValidator).valid,false);
 const partial = adapter.buildBundle({
