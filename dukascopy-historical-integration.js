@@ -69,16 +69,21 @@
       !results[key] || results[key].valid !== true || results[key].complete !== true
     );
     const fullyAligned = TIMEFRAMES.every(tf => bundle.timeframes[tf].fullyAligned === true);
+    const warnings = Object.keys(results).flatMap(key =>
+      (results[key] && Array.isArray(results[key].warnings) ? results[key].warnings : [])
+        .map(message => ({ dataset: key, message }))
+    );
 
     return Object.freeze({
       valid: invalid.length === 0 && fullyAligned,
-      status: invalid.length ? "FAIL" : fullyAligned ? "VALIDATED" : "INCOMPLETE_ALIGNMENT",
+      status: invalid.length ? "FAIL" : !fullyAligned ? "INCOMPLETE_ALIGNMENT" : warnings.length ? "VALIDATED_WITH_WARNINGS" : "VALIDATED",
       provider: "Dukascopy",
       symbol: "XAUUSD",
       mode: "HISTORICAL RESEARCH ONLY",
       executionEnabled: false,
       fullyAligned,
       invalidDatasets: Object.freeze(invalid),
+      warnings: Object.freeze(warnings),
       results: Object.freeze(results),
       note: "Gap inspection is disabled until Dukascopy session and timezone semantics are independently verified. Validator warnings remain visible."
     });
