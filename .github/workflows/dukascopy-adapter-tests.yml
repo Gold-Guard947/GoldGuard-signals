@@ -1,0 +1,39 @@
+name: GoldGuard Dukascopy Adapter Tests
+
+on:
+  push:
+    branches:
+      - provider-proof-dukascopy
+    paths:
+      - 'dukascopy-adapter.js'
+      - 'test-dukascopy-adapter.js'
+      - '.github/workflows/dukascopy-adapter-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    name: Dukascopy adapter validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check dukascopy-adapter.js
+          node --check test-dukascopy-adapter.js
+      - name: Run Dukascopy adapter unit tests
+        run: node test-dukascopy-adapter.js
+      - name: Run existing market-data regression tests
+        run: node test-market-data-v1.3.js
+      - name: Run existing historical validator tests
+        run: |
+          node test-historical-data-validator.js
+          node test-historical-data-validator-v1.1.js
+          node test-historical-data-validator-v2.0.js
