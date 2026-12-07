@@ -1,0 +1,115 @@
+name: GoldGuard Dukascopy Tick Spread Investigation
+
+on:
+  push:
+    branches:
+      - provider-proof-dukascopy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick-spread-proof:
+    name: Inspect synchronized XAUUSD Bid Ask ticks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download synchronized tick windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-tick-proof
+          npx --yes dukascopy-node@1.52.0 \
+            -i xauusd \
+            -from 2026-10-29T21:55:00Z \
+            -to 2026-10-29T22:15:00Z \
+            -t tick -f csv \
+            -dir ./dukascopy-tick-proof \
+            -fn xauusd-ticks-session-reopen -v
+          npx --yes dukascopy-node@1.52.0 \
+            -i xauusd \
+            -from 2026-10-29T10:00:00Z \
+            -to 2026-10-29T10:20:00Z \
+            -t tick -f csv \
+            -dir ./dukascopy-tick-proof \
+            -fn xauusd-ticks-normal-session -v
+
+      - name: Validate tick quotes and calculate true synchronized spreads
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const dir = "dukascopy-tick-proof";
+          const files = [
+            ["session-reopen", "xauusd-ticks-session-reopen.csv"],
+            ["normal-session", "xauusd-ticks-normal-session.csv"]
+          ];
+          const report = [
+            "# GoldGuard Dukascopy synchronized tick-spread investigation",
+            "",
+            "- Instrument: XAUUSD",
+            "- Package: dukascopy-node 1.52.0",
+            "- Tick records carry Ask and Bid at the same millisecond timestamp.",
+            ""
+          ];
+          const fail = m => { console.error("FAIL: "+m); process.exit(1); };
+          for (const [label,name] of files) {
+            const file=path.join(dir,name);
+            if (!fs.existsSync(file)) fail("Missing "+name);
+            const lines=fs.readFileSync(file,"utf8").trim().split(/\r?\n/);
+            if (lines.length<2) fail("No tick rows in "+name);
+            const headers=lines[0].split(",").map(x=>x.trim());
+            const ix=Object.fromEntries(headers.map((h,i)=>[h,i]));
+            for (const f of ["timestamp","askPrice","bidPrice"]) if(ix[f]===undefined) fail(name+" missing "+f);
+            let previous=-Infinity, min=Infinity, max=-Infinity, sum=0, crossed=0;
+            const spreads=[];
+            for(let i=1;i<lines.length;i++){
+              const c=lines[i].split(",");
+              const ts=Number(c[ix.timestamp]), ask=Number(c[ix.askPrice]), bid=Number(c[ix.bidPrice]);
+              if(!Number.isFinite(ts)||ts<=previous) fail(name+" invalid or unordered timestamp at row "+(i+1));
+              if(!Number.isFinite(ask)||!Number.isFinite(bid)||ask<=0||bid<=0) fail(name+" invalid price at row "+(i+1));
+              if(ask<bid) crossed++;
+              const spread=ask-bid;
+              spreads.push(spread); min=Math.min(min,spread); max=Math.max(max,spread); sum+=spread;
+              previous=ts;
+            }
+            if(crossed) fail(name+" contains "+crossed+" crossed quotes (Ask below Bid)");
+            spreads.sort((a,b)=>a-b);
+            const percentile=p=>spreads[Math.min(spreads.length-1,Math.floor((spreads.length-1)*p))];
+            const avg=sum/spreads.length;
+            report.push(`## ${label}`);
+            report.push(`- Tick rows: ${spreads.length}`);
+            report.push(`- First tick UTC: ${new Date(Number(lines[1].split(",")[ix.timestamp])).toISOString()}`);
+            report.push(`- Last tick UTC: ${new Date(previous).toISOString()}`);
+            report.push(`- Synchronized spread (Ask-Bid): min ${min.toFixed(3)}, median ${percentile(.5).toFixed(3)}, mean ${avg.toFixed(3)}, p95 ${percentile(.95).toFixed(3)}, p99 ${percentile(.99).toFixed(3)}, max ${max.toFixed(3)}`);
+            report.push("- Crossed quotes (Ask below Bid): 0");
+            report.push("");
+            console.log(`PASS ${name}: ${spreads.length} ticks; no crossed quotes; mean spread ${avg.toFixed(3)}`);
+          }
+          report.push(
+            "## Interpretation limits",
+            "",
+            "These are synchronized historical feed quotes from Dukascopy, not Exness quotes or guaranteed executable prices. This short sample investigates the candle-side spread outlier and is not a full liquidity, slippage, broker-equivalence, licensing, or production-readiness assessment.",
+            ""
+          );
+          fs.writeFileSync(path.join(dir,"tick-spread-report.md"),report.join("\n"));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report.join("\n"));
+          NODE
+
+      - name: Upload synchronized tick samples and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-dukascopy-xauusd-tick-spread-investigation
+          path: dukascopy-tick-proof/
+          if-no-files-found: warn
+          retention-days: 14
