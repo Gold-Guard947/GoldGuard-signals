@@ -125,13 +125,44 @@
       const r = rows[i];
       const timestamp = parseTime(r.timestamp ?? r.time ?? r.date ?? r.Timestamp);
       if (timestamp === null || timestamp <= previous) fail("Tick timestamps must be valid, unique and increasing at row " + i);
-      const bid = finitePositive(r.bid ?? r.Bid, "Tick Bid at row " + i);
-      const ask = finitePositive(r.ask ?? r.Ask, "Tick Ask at row " + i);
+      const bid = finitePositive(r.bid ?? r.Bid ?? r.bidPrice, "Tick Bid at row " + i);
+      const ask = finitePositive(r.ask ?? r.Ask ?? r.askPrice, "Tick Ask at row " + i);
       if (ask < bid) fail("Crossed quote (Ask below Bid) at tick " + i);
       ticks.push(Object.freeze({ timestamp, isoTime: new Date(timestamp).toISOString(), bid, ask, spread: ask - bid }));
       previous = timestamp;
     }
     return Object.freeze(ticks);
+  }
+  function buildM5SpreadPoints(ticks, m5Dataset, pointSize) {
+    const size = finitePositive(pointSize, "Verified pointSize");
+    if (!m5Dataset || m5Dataset.timeframe !== "M5" || !Array.isArray(m5Dataset.candles) || !m5Dataset.candles.length) {
+      fail("A normalized M5 candle dataset is required");
+    }
+    if (!Array.isArray(ticks) || !ticks.length) fail("Normalized tick data is required");
+    const buckets = new Map(m5Dataset.candles.map(c => [c.timestamp, []]));
+    ticks.forEach(tick => {
+      const start = Math.floor(tick.timestamp / TIMEFRAMES.M5) * TIMEFRAMES.M5;
+      const bucket = buckets.get(start);
+      if (bucket) bucket.push(tick.spread);
+    });
+    const spreadPointsByTimestamp = {};
+    const coverage = [];
+    buckets.forEach((values, timestamp) => {
+      if (!values.length) fail("No Dukascopy ticks available inside M5 candle " + new Date(timestamp).toISOString());
+      values.sort((a, b) => a - b);
+      const mid = Math.floor(values.length / 2);
+      const medianPrice = values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+      spreadPointsByTimestamp[String(timestamp)] = medianPrice / size;
+      coverage.push(Object.freeze({ timestamp, tickCount: values.length, medianSpreadPrice: medianPrice, medianSpreadPoints: medianPrice / size }));
+    });
+    return Object.freeze({
+      spreadPointsByTimestamp: Object.freeze(spreadPointsByTimestamp),
+      aggregation: "MEDIAN SYNCHRONIZED TICK SPREAD PER M5 CANDLE",
+      pointSize: size,
+      candlesCovered: coverage.length,
+      totalTicksUsed: coverage.reduce((sum, item) => sum + item.tickCount, 0),
+      coverage: Object.freeze(coverage)
+    });
   }
   function summarizeGaps(dataset) {
     if (!dataset || !Array.isArray(dataset.candles)) fail("Normalized dataset required");
@@ -157,5 +188,5 @@
       spreadPolicy: "CANDLE BID/ASK OHLC PRESERVED SEPARATELY; SPREAD METRICS REQUIRE SYNCHRONIZED TICK QUOTES"
     });
   }
-  return Object.freeze({ version: VERSION, mode: "HISTORICAL RESEARCH ONLY", parseCsv, parseTime, normalizeRows, normalizeCsv, alignBidAsk, normalizeTicks, summarizeGaps, buildBundle });
+  return Object.freeze({ version: VERSION, mode: "HISTORICAL RESEARCH ONLY", parseCsv, parseTime, normalizeRows, normalizeCsv, alignBidAsk, normalizeTicks, buildM5SpreadPoints, summarizeGaps, buildBundle });
 });
