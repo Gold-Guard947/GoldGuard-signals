@@ -24,7 +24,7 @@ function makeBundle() {
 const validator = {
   validate(candles, tf, config) {
     assert.equal(config.checkGaps, false);
-    return {valid:true,complete:true,status:"WARNING",stats:{candleCount:candles.length},warnings:["Test warning retained"]};
+    return {valid:true,complete:true,status:"PASS",version:"2.0",stats:{candleCount:candles.length},warnings:[]};
   }
 };
 const bundle = makeBundle();
