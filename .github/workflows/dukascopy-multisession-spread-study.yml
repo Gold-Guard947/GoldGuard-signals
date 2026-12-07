@@ -1,0 +1,113 @@
+name: GoldGuard Dukascopy Multi-Session Spread Study
+
+on:
+  push:
+    branches:
+      - provider-proof-dukascopy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spread-study:
+    name: Compare synchronized XAUUSD spreads across four sessions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download normal and rollover tick windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-spread-study
+          for day in 2026-10-26 2026-10-27 2026-10-28 2026-10-29; do
+            next=$(date -u -d "$day +1 day" +%F)
+            npx --yes dukascopy-node@1.52.0 -i xauusd -from "${day}T10:00:00Z" -to "${day}T10:10:00Z" -t tick -f csv -dir ./dukascopy-spread-study -fn "normal-${day}" -v
+            npx --yes dukascopy-node@1.52.0 -i xauusd -from "${day}T21:55:00Z" -to "${day}T22:15:00Z" -t tick -f csv -dir ./dukascopy-spread-study -fn "rollover-${day}" -v
+          done
+
+      - name: Validate quotes and produce multi-session spread report
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require("node:fs"), path=require("node:path");
+          const dir="dukascopy-spread-study";
+          const days=["2026-10-26","2026-10-27","2026-10-28","2026-10-29"];
+          const labels=[];
+          for(const day of days){labels.push(["normal",day]);labels.push(["rollover",day]);}
+          const report=[
+            "# GoldGuard XAUUSD multi-session synchronized spread study",
+            "",
+            "- Instrument: XAUUSD",
+            "- Source: Dukascopy historical synchronized tick records",
+            "- Package: dukascopy-node 1.52.0",
+            "- Windows: four normal-session samples and four rollover samples",
+            "- Normal window: 10:00–10:10 UTC; rollover window: 21:55–22:15 UTC",
+            "",
+            "| Window | Date | Ticks | Median spread | Mean spread | P95 | P99 | Maximum |",
+            "|---|---|---:|---:|---:|---:|---:|---:|"
+          ];
+          const stats=[];
+          const fail=m=>{console.error("FAIL: "+m);process.exit(1)};
+          for(const [kind,day] of labels){
+            const file=path.join(dir,`${kind}-${day}.csv`);
+            if(!fs.existsSync(file)) fail("Missing "+file);
+            const lines=fs.readFileSync(file,"utf8").trim().split(/\r?\n/);
+            if(lines.length<2) fail("No ticks in "+file);
+            const headers=lines[0].split(",").map(x=>x.trim());
+            const ix=Object.fromEntries(headers.map((h,i)=>[h,i]));
+            for(const f of ["timestamp","askPrice","bidPrice"]) if(ix[f]===undefined) fail(file+" missing "+f);
+            let prev=-Infinity, crossed=0, zero=0;
+            const spreads=[];
+            for(let i=1;i<lines.length;i++){
+              const c=lines[i].split(",");
+              const ts=Number(c[ix.timestamp]), ask=Number(c[ix.askPrice]), bid=Number(c[ix.bidPrice]);
+              if(!Number.isFinite(ts)||ts<=prev) fail(file+" timestamp invalid/order at row "+(i+1));
+              if(!Number.isFinite(ask)||!Number.isFinite(bid)||ask<=0||bid<=0) fail(file+" invalid price at row "+(i+1));
+              const s=ask-bid;
+              if(s<0) crossed++;
+              if(s===0) zero++;
+              spreads.push(s); prev=ts;
+            }
+            if(crossed) fail(file+" has crossed quotes: "+crossed);
+            spreads.sort((a,b)=>a-b);
+            const mean=spreads.reduce((a,b)=>a+b,0)/spreads.length;
+            const q=p=>spreads[Math.floor((spreads.length-1)*p)];
+            const s={kind,day,count:spreads.length,median:q(.5),mean,p95:q(.95),p99:q(.99),max:spreads.at(-1),zero};
+            stats.push(s);
+            report.push(`| ${kind} | ${day} | ${s.count} | ${s.median.toFixed(3)} | ${s.mean.toFixed(3)} | ${s.p95.toFixed(3)} | ${s.p99.toFixed(3)} | ${s.max.toFixed(3)} |`);
+            console.log(`PASS ${kind} ${day}: ${s.count} ticks, mean spread ${s.mean.toFixed(3)}, max ${s.max.toFixed(3)}`);
+          }
+          report.push("","## Aggregate comparison","");
+          for(const kind of ["normal","rollover"]){
+            const group=stats.filter(x=>x.kind===kind);
+            const total=group.reduce((a,x)=>a+x.count,0);
+            const weighted=group.reduce((a,x)=>a+x.mean*x.count,0)/total;
+            report.push(`- ${kind}: ${total} ticks across ${group.length} days; tick-weighted mean of per-window spreads ${weighted.toFixed(3)}; highest observed window maximum ${Math.max(...group.map(x=>x.max)).toFixed(3)}.`);
+          }
+          report.push(
+            "",
+            "## Interpretation limits",
+            "",
+            "These are historical Dukascopy feed quotes, not Exness quotes or guaranteed executable prices. The study samples short windows only; it does not establish all-session spread distributions, slippage, liquidity under execution, provider licensing, broker equivalence, strategy profitability, or production readiness. Rollover windows are selected UTC clock windows and must not be assumed to be identical market events on every date.",
+            ""
+          );
+          fs.writeFileSync(path.join(dir,"multi-session-spread-report.md"),report.join("\n"));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report.join("\n"));
+          NODE
+
+      - name: Upload raw tick windows and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-dukascopy-xauusd-multi-session-spread-study
+          path: dukascopy-spread-study/
+          if-no-files-found: warn
+          retention-days: 14
