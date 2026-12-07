@@ -40,7 +40,8 @@ assert.throws(() => integration.validateBundle(null, validator), /normalized Duk
 assert.throws(() => integration.validateBundle({...bundle,timeframes:{}}, validator), /no matched/);
 const realValidated = integration.validateBundle(bundle, realValidator);
 assert.equal(realValidated.valid, true);
-assert.equal(realValidated.status, "VALIDATED");
+assert.equal(realValidated.status, "VALIDATED_WITH_WARNINGS");
+assert.ok(realValidated.warnings.length > 0);
 assert.equal(realValidated.results.M5ASK.version, "2.0");
 const badValidator = {validate:()=>({valid:false,complete:true,status:"FAIL"})};
 assert.equal(integration.validateBundle(bundle,badValidator).valid,false);
