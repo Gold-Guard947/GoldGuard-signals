@@ -1,0 +1,162 @@
+name: GoldGuard Dukascopy Provider Proof
+
+on:
+  push:
+    branches:
+      - provider-proof-dukascopy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dukascopy-sample:
+    name: Download and inspect XAUUSD historical candles
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out isolated provider-test branch
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download one day of XAUUSD Bid and Ask candles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-sample
+
+          for timeframe in m5 m15 h1; do
+            for side in bid ask; do
+              echo "Downloading XAUUSD ${timeframe} ${side}..."
+              npx --yes dukascopy-node@1.52.0 \
+                -i xauusd \
+                -from 2026-10-26 \
+                -to 2026-10-27 \
+                -t "${timeframe}" \
+                -p "${side}" \
+                -f csv \
+                -dir ./dukascopy-sample \
+                -fn "xauusd-${timeframe}-${side}" \
+                -v
+            done
+          done
+
+      - name: Validate CSV structure and candle integrity
+        id: validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+
+          const dir = "dukascopy-sample";
+          const timeframes = ["m5", "m15", "h1"];
+          const sides = ["bid", "ask"];
+          const results = [];
+          const datasets = new Map();
+
+          function fail(message) {
+            console.error("VALIDATION FAILED: " + message);
+            process.exit(1);
+          }
+
+          for (const timeframe of timeframes) {
+            for (const side of sides) {
+              const name = `xauusd-${timeframe}-${side}.csv`;
+              const file = path.join(dir, name);
+              if (!fs.existsSync(file)) fail(`Missing file: ${name}`);
+
+              const lines = fs.readFileSync(file, "utf8").trim().split(/\r?\n/);
+              if (lines.length < 2) fail(`No candle rows in ${name}`);
+
+              const headers = lines[0].split(",").map(x => x.trim().toLowerCase());
+              for (const field of ["timestamp", "open", "high", "low", "close"]) {
+                if (!headers.includes(field)) fail(`${name} missing column ${field}`);
+              }
+
+              const indexes = Object.fromEntries(headers.map((h, i) => [h, i]));
+              const rows = [];
+              let previous = -Infinity;
+
+              for (let i = 1; i < lines.length; i++) {
+                const cells = lines[i].split(",");
+                const timestamp = Number(cells[indexes.timestamp]);
+                const candle = {};
+                for (const field of ["open", "high", "low", "close"]) {
+                  candle[field] = Number(cells[indexes[field]]);
+                  if (!Number.isFinite(candle[field]) || candle[field] <= 0) {
+                    fail(`${name} invalid ${field} at CSV row ${i + 1}`);
+                  }
+                }
+
+                if (!Number.isFinite(timestamp) || timestamp <= previous) {
+                  fail(`${name} timestamp is invalid, duplicate or out of order at row ${i + 1}`);
+                }
+                if (candle.high < Math.max(candle.open, candle.close) ||
+                    candle.low > Math.min(candle.open, candle.close) ||
+                    candle.high < candle.low) {
+                  fail(`${name} has invalid OHLC relationships at row ${i + 1}`);
+                }
+
+                previous = timestamp;
+                rows.push({ timestamp, ...candle });
+              }
+
+              datasets.set(`${timeframe}-${side}`, rows);
+              results.push({ timeframe, side, count: rows.length, first: rows[0].timestamp, last: rows.at(-1).timestamp });
+              console.log(`PASS ${name}: ${rows.length} candles; timestamps ordered; OHLC valid`);
+            }
+          }
+
+          const report = [
+            "# Dukascopy XAUUSD provider proof",
+            "",
+            "- Instrument: XAUUSD",
+            "- Requested range: 2026-10-26 inclusive to 2026-10-27 exclusive (UTC request dates)",
+            "- Package: dukascopy-node 1.52.0",
+            "- Validation: non-empty CSV, required OHLC fields, positive prices, strictly increasing unique timestamps, valid OHLC relationships",
+            "",
+            "| Timeframe | Side | Candles | First timestamp (ms) | Last timestamp (ms) |",
+            "|---|---:|---:|---:|---:|",
+            ...results.map(r => `| ${r.timeframe.toUpperCase()} | ${r.side.toUpperCase()} | ${r.count} | ${r.first} | ${r.last} |`),
+            "",
+            "## Bid/Ask timestamp overlap",
+            ""
+          ];
+
+          for (const timeframe of timeframes) {
+            const bid = new Set(datasets.get(`${timeframe}-bid`).map(r => r.timestamp));
+            const ask = new Set(datasets.get(`${timeframe}-ask`).map(r => r.timestamp));
+            let common = 0;
+            for (const timestamp of bid) if (ask.has(timestamp)) common++;
+            report.push(`- ${timeframe.toUpperCase()}: ${common} matching timestamps; Bid-only ${bid.size - common}; Ask-only ${ask.size - common}`);
+          }
+
+          report.push(
+            "",
+            "## Interpretation limits",
+            "",
+            "This is a download and structural-integrity proof only. Separate Bid and Ask candle OHLC values are not a tick-synchronous spread series. This test does not establish broker equivalence, timezone/DST semantics beyond the provider's documented UTC timestamps, execution costs, strategy performance, or live-trading readiness.",
+            ""
+          );
+
+          fs.writeFileSync("dukascopy-sample/validation-report.md", report.join("\n"));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.join("\n"));
+          console.log("All six datasets passed structural validation.");
+          NODE
+
+      - name: Upload raw samples and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-dukascopy-xauusd-sample-2026-10-26
+          path: dukascopy-sample/
+          if-no-files-found: warn
+          retention-days: 14
