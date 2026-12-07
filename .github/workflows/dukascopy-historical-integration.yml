@@ -1,0 +1,43 @@
+name: GoldGuard Dukascopy Historical Integration Tests
+
+on:
+  push:
+    branches:
+      - integrate/dukascopy-historical-v1.0
+    paths:
+      - 'dukascopy-adapter.js'
+      - 'dukascopy-historical-integration.js'
+      - 'test-dukascopy-historical-integration.js'
+      - 'historical-data-validator-v2.0.js'
+      - '.github/workflows/dukascopy-historical-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    name: Dukascopy historical integration validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check dukascopy-adapter.js
+          node --check dukascopy-historical-integration.js
+          node --check test-dukascopy-historical-integration.js
+      - name: Run adapter and integration tests
+        run: |
+          node test-dukascopy-adapter.js
+          node test-dukascopy-historical-integration.js
+      - name: Run existing regression and validator suites
+        run: |
+          node test-market-data-v1.3.js
+          node test-historical-data-validator.js
+          node test-historical-data-validator-v1.1.js
+          node test-historical-data-validator-v2.0.js
