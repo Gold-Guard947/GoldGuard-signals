@@ -30,9 +30,9 @@ const validator = {
 const bundle = makeBundle();
 const validated = integration.validateBundle(bundle, validator);
 assert.equal(validated.valid, true);
-assert.equal(validated.status, "VALIDATED_WITH_WARNINGS");
+assert.equal(validated.status, "VALIDATED");
 assert.equal(validated.results.H1BID.version, "2.0");
-assert.ok(validated.warnings.length > 0);
+assert.equal(validated.warnings.length, 0);
 assert.equal(Object.keys(validated.results).length, 6);
 assert.equal(validated.executionEnabled, false);
 assert.throws(() => integration.validateBundle(bundle, null), /Validator V2.0 is unavailable/);
@@ -40,7 +40,7 @@ assert.throws(() => integration.validateBundle(null, validator), /normalized Duk
 assert.throws(() => integration.validateBundle({...bundle,timeframes:{}}, validator), /no matched/);
 const realValidated = integration.validateBundle(bundle, realValidator);
 assert.equal(realValidated.valid, true);
-assert.equal(realValidated.status, "VALIDATED_WITH_WARNINGS");
+assert.equal(realValidated.status, "VALIDATED");
 assert.equal(realValidated.results.M5ASK.version, "2.0");
 const badValidator = {validate:()=>({valid:false,complete:true,status:"FAIL"})};
 assert.equal(integration.validateBundle(bundle,badValidator).valid,false);
