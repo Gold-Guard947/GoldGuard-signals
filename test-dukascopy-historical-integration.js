@@ -24,7 +24,7 @@ function makeBundle() {
 const validator = {
   validate(candles, tf, config) {
     assert.equal(config.checkGaps, false);
-    return {valid:true,complete:true,status:"PASS",stats:{candleCount:candles.length},warnings:[]};
+    return {valid:true,complete:true,status:"WARNING",stats:{candleCount:candles.length},warnings:["Test warning retained"]};
   }
 };
 const bundle = makeBundle();
@@ -53,6 +53,21 @@ const partial = adapter.buildBundle({
  m5Ask:normalized("M5","ask",[candle(0,0.2),candle(300000,0.2)])
 });
 assert.equal(integration.validateBundle(partial,validator).valid,false);
+assert.equal(integration.validateBundle(partial,validator).status,"INCOMPLETE_ALIGNMENT");
+const sampleTicks = adapter.normalizeTicks([
+ {timestamp:start,bid:4000,ask:4000.2},
+ {timestamp:start+1000,bid:4000.1,ask:4000.3},
+ {timestamp:start+300000,bid:4000.2,ask:4000.4}
+]);
+const spreadBuild = adapter.buildM5SpreadPoints(sampleTicks,bundle.timeframes.M5.matched.map(pair=>pair.bid).length ? {
+ timeframe:"M5",candles:bundle.timeframes.M5.matched.map(pair=>pair.bid)
+ } : null,0.01);
+assert.equal(spreadBuild.candlesCovered,2);
+assert.equal(spreadBuild.totalTicksUsed,3);
+assert.ok(Math.abs(spreadBuild.spreadPointsByTimestamp[String(start)]-20)<1e-9);
+assert.throws(()=>adapter.buildM5SpreadPoints(sampleTicks,{timeframe:"M5",candles:[]},0.01),/normalized M5/);
+assert.throws(()=>adapter.buildM5SpreadPoints(sampleTicks,{timeframe:"M5",candles:[{timestamp:start}]},0.01),/No Dukascopy ticks/);
+
 const spreads = {};
 bundle.timeframes.M5.matched.forEach(pair => { spreads[String(pair.timestamp)] = 20; });
 const costs = {pointSize:0.01,spreadPoints:20,slippagePoints:0,commissionPerLot:0,commissionCurrency:"USD",commissionMode:"ROUND_TURN",lots:0.01};
@@ -77,6 +92,6 @@ assert.throws(()=>integration.buildBacktestInput(bundle,{newsBlocked:false,execu
 assert.throws(()=>integration.buildBacktestInput({...bundle,fullyAligned:false},{newsBlocked:false,executionCosts:costs,pointSize:0.01,spreadPointsByTimestamp:spreads}),/must align/);
 const invalidValidator = {validate:()=>({valid:true,complete:false,status:"INCOMPLETE"})};
 assert.equal(integration.validateBundle(bundle,invalidValidator).valid,false);
-console.log("PASSED: 20");
+console.log("PASSED: 22");
 console.log("FAILED: 0");
-console.log("TOTAL: 20");
+console.log("TOTAL: 22");
