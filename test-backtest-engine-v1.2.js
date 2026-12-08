@@ -38,7 +38,7 @@ let passed = 0;
 let failed = 0;
 
 console.log("\n==================================");
-console.log(" GOLDGUARD BACKTEST TESTS V1.2");
+console.log(" GOLDGUARD BACKTEST TESTS V1.3");
 console.log("==================================");
 
 function test(name, callback) {
@@ -242,7 +242,7 @@ test("Backtest engine loads correctly", function () {
 
   assert.strictEqual(
     window.GoldGuardBacktest.version,
-    "1.2"
+    "1.3"
   );
 
   assert.strictEqual(
@@ -471,10 +471,74 @@ test("BUY execution includes historical spread", function () {
   assert.strictEqual(result.openTrade.entrySpreadPoints, 2);
 });
 
+
+
+// TEST 20: Dukascopy raw price spread mode.
+test("Backtest accepts tick-derived raw price spreads without point size", function () {
+  const data = makeData([{ direction: "BUY", outcome: "OPEN" }]);
+  data.executionCosts = {
+    broker: "Dukascopy historical reference",
+    account: "Historical research",
+    symbol: "XAUUSD",
+    spreadMode: "PRICE",
+    spreadPrice: 0.53,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { c.SpreadPrice = 0.53; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, true, result.reason);
+  assert.strictEqual(result.executionCosts.pointSize, null);
+  assert.strictEqual(result.executionCosts.spreadMode, "PRICE");
+  assert.strictEqual(result.openTrade.entry, 100.53);
+  assert.strictEqual(result.openTrade.entrySpreadPoints, null);
+  assert.strictEqual(result.openTrade.entrySpreadPrice, 0.53);
+});
+
+// TEST 21: Raw price mode ignores the legacy point spread field.
+test("Raw price spread is not double-counted from legacy Spread points", function () {
+  const data = makeData([{ direction: "BUY", outcome: "OPEN" }]);
+  data.executionCosts = {
+    spreadMode: "PRICE",
+    spreadPrice: 0.2,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { c.SpreadPrice = 0.41; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, true, result.reason);
+  assert.strictEqual(result.openTrade.entry, 100.41);
+  assert.strictEqual(result.openTrade.entrySpreadPrice, 0.41);
+});
+
+// TEST 22: Missing raw price spread blocks the backtest.
+test("Missing raw price spread is rejected rather than treated as zero", function () {
+  const data = makeData([{ direction: "BUY", outcome: "OPEN" }]);
+  data.executionCosts = {
+    spreadMode: "PRICE",
+    spreadPrice: 0.53,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { delete c.SpreadPrice; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, false);
+  assert.ok(result.reason.includes("Historical M5 spread"));
+});
+
 // FINAL REPORT.
 
 console.log("\n==================================");
-console.log(" GOLDGUARD V1.2 TEST REPORT");
+console.log(" GOLDGUARD V1.3 TEST REPORT");
 console.log("==================================");
 
 console.log("PASSED:", passed);
