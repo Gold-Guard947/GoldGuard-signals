@@ -74,6 +74,37 @@ jobs:
             results.push({tf,side,rows});
           }
 
+          // Exercise the production adapter and bridge against the actual downloaded CSV files.
+          const adapter = require("./dukascopy-adapter.js");
+          const historicalBridge = require("./dukascopy-historical-bridge.js");
+          const normalized = {};
+          for (const tf of tfs) for (const side of sides) {
+            normalized[tf+side] = adapter.normalizeCsv(
+              fs.readFileSync(path.join(dir, `xauusd-${tf}-${side}.csv`), "utf8"),
+              { timeframe: tf.toUpperCase(), side }
+            );
+          }
+          const bundle = adapter.buildBundle({
+            h1Bid: normalized.h1bid, h1Ask: normalized.h1ask,
+            m15Bid: normalized.m15bid, m15Ask: normalized.m15ask,
+            m5Bid: normalized.m5bid, m5Ask: normalized.m5ask
+          });
+          if (!bundle.fullyAligned) fail("Production adapter reports Bid/Ask misalignment");
+          const bridged = historicalBridge.build(bundle, {
+            m5Ticks: [],
+            newsBlocked: false
+          });
+          if (!bridged.valid) fail("Historical bridge rejected real Dukascopy candle bundle");
+          if (bridged.data.h1.length !== 113 || bridged.data.m15.length !== 452 || bridged.data.m5.length !== 1356) {
+            fail("Historical bridge output candle counts differ from validated source counts");
+          }
+          if (bridged.data.m5.some(c => c.Spread !== null)) {
+            fail("Missing tick spread must remain null; candle OHLC differences are not a substitute");
+          }
+          if (bridged.quality.executionReadiness !== false || bridged.quality.m5TickCoveragePercent !== 0) {
+            fail("Candle-only dataset must not be marked execution-ready");
+          }
+
           const report=[
             "# Dukascopy XAUUSD five-day provider proof",
             "",
@@ -89,6 +120,11 @@ jobs:
             const rows=r.rows;
             report.push(`| ${r.tf.toUpperCase()} | ${r.side.toUpperCase()} | ${rows.length} | ${new Date(rows[0].timestamp).toISOString()} | ${new Date(rows.at(-1).timestamp).toISOString()} |`);
           }
+          report.push("", "## Production adapter and historical bridge integration", "");
+          report.push("- GoldGuard Dukascopy Adapter V1.1 normalized all six downloaded CSVs and aligned Bid/Ask candles.");
+          report.push("- GoldGuard Historical Bridge V1.0 converted " + bridged.data.h1.length + " H1, " + bridged.data.m15.length + " M15 and " + bridged.data.m5.length + " M5 candles.");
+          report.push("- Synchronized tick quotes were not included in this five-day candle artifact: M5 tick-spread coverage is 0%; all M5 Spread values remain null.");
+          report.push("- Execution readiness remains false. No point size or synthetic spread was assumed.");
           report.push("", "## Bid/Ask alignment and indicative open/close differences", "");
           for (const tf of tfs) {
             const bid=data.get(tf+"-bid"), ask=data.get(tf+"-ask");
@@ -115,7 +151,7 @@ jobs:
           );
           fs.writeFileSync(path.join(dir,"validation-report.md"),report.join("\n"));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report.join("\n"));
-          console.log("PASS: all six five-day datasets passed structural checks and Bid/Ask alignment.");
+          console.log("PASS: six datasets passed structural checks; production adapter and historical bridge converted all real candles. Tick spread coverage remains 0% and execution readiness false.");
           NODE
 
       - name: Upload five-day raw data and report
