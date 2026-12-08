@@ -10,7 +10,7 @@
   if (root) root.GoldGuardDukascopyAdapter = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const VERSION = "1.0";
+  const VERSION = "1.1";
   const TIMEFRAMES = Object.freeze({ M5: 300000, M15: 900000, H1: 3600000 });
 
   function fail(message) { throw new Error(message); }
@@ -125,13 +125,44 @@
       const r = rows[i];
       const timestamp = parseTime(r.timestamp ?? r.time ?? r.date ?? r.Timestamp);
       if (timestamp === null || timestamp <= previous) fail("Tick timestamps must be valid, unique and increasing at row " + i);
-      const bid = finitePositive(r.bid ?? r.Bid, "Tick Bid at row " + i);
-      const ask = finitePositive(r.ask ?? r.Ask, "Tick Ask at row " + i);
+      const bid = finitePositive(r.bid ?? r.Bid ?? r.bidPrice ?? r.BidPrice, "Tick Bid at row " + i);
+      const ask = finitePositive(r.ask ?? r.Ask ?? r.askPrice ?? r.AskPrice, "Tick Ask at row " + i);
       if (ask < bid) fail("Crossed quote (Ask below Bid) at tick " + i);
       ticks.push(Object.freeze({ timestamp, isoTime: new Date(timestamp).toISOString(), bid, ask, spread: ask - bid }));
       previous = timestamp;
     }
     return Object.freeze(ticks);
+  }
+  function normalizeTickCsv(csv) {
+    const rows = parseCsv(csv);
+    return normalizeTicks(rows);
+  }
+  function summarizeSpread(ticks) {
+    if (!Array.isArray(ticks) || ticks.length === 0) fail("Non-empty normalized tick array required");
+    const spreads = ticks.map((tick, index) => {
+      const value = Number(tick.spread);
+      if (!Number.isFinite(value) || value < 0) fail("Invalid normalized spread at tick " + index);
+      return value;
+    }).sort((a, b) => a - b);
+    const percentile = p => {
+      const position = (spreads.length - 1) * p;
+      const lower = Math.floor(position), upper = Math.ceil(position);
+      if (lower === upper) return spreads[lower];
+      return spreads[lower] + (spreads[upper] - spreads[lower]) * (position - lower);
+    };
+    const sum = spreads.reduce((total, value) => total + value, 0);
+    return Object.freeze({
+      count: spreads.length,
+      min: spreads[0],
+      median: percentile(0.5),
+      mean: sum / spreads.length,
+      p95: percentile(0.95),
+      p99: percentile(0.99),
+      max: spreads[spreads.length - 1],
+      firstTimestamp: ticks[0].isoTime,
+      lastTimestamp: ticks[ticks.length - 1].isoTime,
+      method: "LINEAR INTERPOLATION ON SORTED OBSERVED SYNCHRONIZED ASK-BID TICK SPREADS"
+    });
   }
   function summarizeGaps(dataset) {
     if (!dataset || !Array.isArray(dataset.candles)) fail("Normalized dataset required");
@@ -157,5 +188,5 @@
       spreadPolicy: "CANDLE BID/ASK OHLC PRESERVED SEPARATELY; SPREAD METRICS REQUIRE SYNCHRONIZED TICK QUOTES"
     });
   }
-  return Object.freeze({ version: VERSION, mode: "HISTORICAL RESEARCH ONLY", parseCsv, parseTime, normalizeRows, normalizeCsv, alignBidAsk, normalizeTicks, summarizeGaps, buildBundle });
+  return Object.freeze({ version: VERSION, mode: "HISTORICAL RESEARCH ONLY", parseCsv, parseTime, normalizeRows, normalizeCsv, alignBidAsk, normalizeTicks, normalizeTickCsv, summarizeSpread, summarizeGaps, buildBundle });
 });
