@@ -523,6 +523,66 @@ test("SELL gap stop loss does not apply spread twice", function () {
 
 });
 
+
+ // Dukascopy tick-derived spread path: no broker point-size assumption.
+test("Dukascopy raw spread drives BUY Ask entry without point size", function () {
+  const data = makeData("BUY", "OPEN");
+  data.executionCosts = {
+    broker: "Dukascopy historical reference",
+    account: "Historical research",
+    symbol: "XAUUSD",
+    spreadMode: "PRICE",
+    spreadPrice: 0.53,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { c.SpreadPrice = 0.53; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, true, result.reason);
+  assert.strictEqual(result.executionCosts.pointSize, null);
+  assert.strictEqual(result.openTrade.entry, 100.53);
+  assert.strictEqual(result.openTrade.entrySpreadPoints, null);
+  assert.strictEqual(result.openTrade.entrySpreadPrice, 0.53);
+});
+
+test("Dukascopy raw spread uses each candle value rather than fallback", function () {
+  const data = makeData("BUY", "OPEN");
+  data.executionCosts = {
+    spreadMode: "PRICE",
+    spreadPrice: 0.20,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { c.SpreadPrice = 0.41; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, true, result.reason);
+  assert.strictEqual(result.openTrade.entry, 100.41);
+  assert.strictEqual(result.openTrade.entrySpreadPrice, 0.41);
+});
+
+test("Missing Dukascopy raw spread blocks execution instead of assuming zero", function () {
+  const data = makeData("BUY", "OPEN");
+  data.executionCosts = {
+    spreadMode: "PRICE",
+    spreadPrice: 0.53,
+    slippagePrice: 0,
+    commissionPerLot: 0,
+    commissionCurrency: "USD",
+    commissionMode: "ROUND_TURN",
+    lots: 0.01
+  };
+  data.m5.forEach(function (c) { delete c.SpreadPrice; });
+  const result = window.GoldGuardBacktest.run(data);
+  assert.strictEqual(result.valid, false);
+  assert.ok(result.reason.includes("Historical M5 spread"));
+});
+
 // Final report.
 
 console.log("\n==================================");
