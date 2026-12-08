@@ -1,7 +1,7 @@
 
 /*
 
- GOLDGUARD BACKTEST ENGINE V1.2
+ GOLDGUARD BACKTEST ENGINE V1.3
 
  Chronological historical candle replay.
 
@@ -28,7 +28,7 @@
 
   "use strict";
 
-  const VERSION = "1.2";
+  const VERSION = "1.3";
 
   const RISK_PERCENT = 0.5;
   const REWARD_RISK_RATIO = 2;
@@ -164,35 +164,24 @@
       };
     }
 
-    const requiredNumbers = [
-      "pointSize",
-      "spreadPoints",
-      "slippagePoints",
-      "commissionPerLot",
-      "lots"
-    ];
+    const priceMode = config.spreadMode === "PRICE";
+    const requiredNumbers = priceMode
+      ? ["spreadPrice", "slippagePrice", "commissionPerLot", "lots"]
+      : ["pointSize", "spreadPoints", "slippagePoints", "commissionPerLot", "lots"];
 
     for (const key of requiredNumbers) {
-
       if (!Number.isFinite(config[key])) {
-        return {
-          valid: false,
-          reason: "Execution cost configuration missing or invalid: " + key
-        };
+        return { valid: false, reason: "Execution cost configuration missing or invalid: " + key };
       }
     }
 
     if (
-      config.pointSize <= 0 ||
-      config.spreadPoints < 0 ||
-      config.slippagePoints < 0 ||
-      config.commissionPerLot < 0 ||
-      config.lots <= 0
+      (priceMode
+        ? config.spreadPrice < 0 || config.slippagePrice < 0
+        : config.pointSize <= 0 || config.spreadPoints < 0 || config.slippagePoints < 0) ||
+      config.commissionPerLot < 0 || config.lots <= 0
     ) {
-      return {
-        valid: false,
-        reason: "Invalid execution cost configuration values"
-      };
+      return { valid: false, reason: "Invalid execution cost configuration values" };
     }
 
     if (
@@ -288,7 +277,8 @@
     const costSettings = costResult.settings;
     const costConfig = costResult.config;
 
-    const pointSize = costConfig.pointSize;
+    const priceMode = costConfig.spreadMode === "PRICE";
+    const pointSize = priceMode ? null : costConfig.pointSize;
     const lots = costConfig.lots;
 
     // Every M5 candle used for execution must
@@ -296,10 +286,8 @@
 
     for (let i = 0; i < m5.candles.length; i++) {
 
-      if (
-        !Number.isFinite(m5.candles[i].spread) ||
-        m5.candles[i].spread < 0
-      ) {
+      const spreadValue = priceMode ? m5.candles[i].spreadPrice : m5.candles[i].spread;
+      if (!Number.isFinite(spreadValue) || spreadValue < 0) {
         return invalid(
           "Historical M5 spread missing or invalid at index " + i
         );
@@ -307,7 +295,11 @@
     }
 
     function spreadPrice(candle) {
-      return candle.spread * pointSize;
+      return priceMode ? candle.spreadPrice : candle.spread * pointSize;
+    }
+
+    function spreadOverride(candle) {
+      return priceMode ? { spreadPrice: candle.spreadPrice } : candle.spread;
     }
 
     function askPrice(bidPrice, candle) {
@@ -326,7 +318,7 @@
         direction,
         bidPrice,
         costSettings,
-        candle.spread
+        spreadOverride(candle)
       );
 
       if (
@@ -470,7 +462,9 @@
         ),
 
         entrySpreadPoints: trade.entrySpreadPoints,
-        exitSpreadPoints: candle.spread,
+        exitSpreadPoints: priceMode ? null : candle.spread,
+        entrySpreadPrice: trade.entrySpreadPrice,
+        exitSpreadPrice: spreadPrice(candle),
 
         entrySlippagePrice: trade.entrySlippagePrice,
         exitSlippagePrice: exitExecution.slippageCost,
@@ -668,7 +662,8 @@
         stopLoss: stopLoss,
         takeProfit: takeProfit,
 
-        entrySpreadPoints: candle.spread,
+        entrySpreadPoints: priceMode ? null : candle.spread,
+        entrySpreadPrice: spreadPrice(candle),
 
         entrySlippagePrice: entryExecution.slippageCost,
 
@@ -852,6 +847,7 @@
       executionCosts: {
 
         enabled: true,
+        spreadMode: priceMode ? "PRICE" : "POINTS",
 
         broker: costConfig.broker || null,
 
@@ -861,9 +857,10 @@
 
         pointSize: pointSize,
 
-        spreadMode: "HISTORICAL_M5_CANDLE_OVERRIDE",
-
-        slippagePoints: costConfig.slippagePoints,
+        spreadSource: priceMode ? "DUKASCOPY TICK-DERIVED RAW PRICE SPREAD" : "HISTORICAL M5 CANDLE POINTS",
+        spreadPriceFallback: priceMode ? costConfig.spreadPrice : null,
+        slippagePoints: priceMode ? null : costConfig.slippagePoints,
+        slippagePrice: priceMode ? costConfig.slippagePrice : null,
 
         commissionPerLot: costConfig.commissionPerLot,
 
@@ -920,9 +917,13 @@
 
         "Historical OHLC candles are Bid prices.",
 
-        "Historical M5 spread is supplied in broker points.",
+        priceMode
+          ? "Historical M5 spread is supplied directly as a price difference derived from synchronized Dukascopy Ask-Bid ticks; no broker point size is inferred."
+          : "Historical M5 spread is supplied in broker points.",
 
-        "Ask prices are reconstructed using historical spread and configured point size.",
+        priceMode
+          ? "Ask prices are reconstructed using the raw tick-derived price spread."
+          : "Ask prices are reconstructed using historical spread and configured point size.",
 
         "BUY entries execute at Ask with adverse slippage.",
 
