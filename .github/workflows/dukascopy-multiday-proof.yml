@@ -154,6 +154,9 @@ jobs:
           console.log("PASS: six datasets passed structural checks; production adapter and historical bridge converted all real candles. Tick spread coverage remains 0% and execution readiness false.");
           NODE
 
+      - name: Run real Dukascopy data through GoldGuard historical signal pipeline
+        run: node test-dukascopy-real-artifact-integration.js dukascopy-multiday
+
       - name: Upload five-day raw data and report
         if: always()
         uses: actions/upload-artifact@v4
