@@ -7,7 +7,7 @@
  and simulation output.
 
  Compatible with:
- - Backtest Engine V1.2
+ - Backtest Engine V1.3
  - Execution Cost Model V1.3
 
  Node.js and browser compatible.
@@ -214,7 +214,7 @@
 
   test(
     "Correct backtest version",
-    !!engine && engine.version === "1.2"
+    !!engine && engine.version === "1.3"
   );
 
   if (!engine || typeof engine.run !== "function") {
