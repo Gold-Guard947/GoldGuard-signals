@@ -36,8 +36,10 @@
   }
   function build(data,options){
     if(!data||typeof data!=="object") fail("Validated Dukascopy datasets are required");
-    const pointSize=validPointSize(options&&options.pointSize);
-    const tickInput=options&&options.m5Ticks;
+    const opts=options||{};
+    if(typeof opts.newsBlocked!=="boolean") fail("Verified boolean newsBlocked status is required");
+    const pointSize=validPointSize(opts.pointSize);
+    const tickInput=opts.m5Ticks;
     if(!Array.isArray(tickInput)) fail("M5 synchronized tick array is required; pass an empty array if unavailable");
     const ticks=tickInput;
     let previous=-Infinity;
@@ -72,7 +74,7 @@
     const missing=m5.filter(c=>c.Spread===null).length;
     return Object.freeze({
       valid:true,
-      data:Object.freeze({symbol:"XAUUSD",h1,m15,m5,newsBlocked:options.newsBlocked}),
+      data:Object.freeze({symbol:"XAUUSD",h1,m15,m5,newsBlocked:opts.newsBlocked}),
       quality:Object.freeze({
         provider:"Dukascopy",
         adapterVersion:VERSION,
