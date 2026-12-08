@@ -4,7 +4,7 @@ const NL="\n",dir=process.argv[2]||"dukascopy-strategy-competition",SLIPPAGE=[0,
 global.window=global;
 const adapter=require("./dukascopy-adapter.js"),bridge=require("./dukascopy-historical-bridge.js");
 require("./data-adapter.js");require("./execution-cost.js");require("./signal-engine.js");require("./historical-integration.js");require("./backtest-engine.js");
-const read=(tf,side)=>adapter.normalizeCsv(fs.readFileSync(path.join(dir,\`xauusd-\${tf}-\${side}.csv\`),"utf8"),{timeframe:tf.toUpperCase(),side});
+const read=(tf,side)=>adapter.normalizeCsv(fs.readFileSync(path.join(dir,`xauusd-${tf}-${side}.csv`),"utf8"),{timeframe:tf.toUpperCase(),side});
 const bundle=adapter.buildBundle({h1Bid:read("h1","bid"),h1Ask:read("h1","ask"),m15Bid:read("m15","bid"),m15Ask:read("m15","ask"),m5Bid:read("m5","bid"),m5Ask:read("m5","ask")});
 assert.equal(bundle.fullyAligned,true,"Bid/Ask candles must align and pass quote integrity");
 const ticks=adapter.normalizeTickCsv(fs.readFileSync(path.join(dir,"xauusd-m5-ticks.csv"),"utf8"));
