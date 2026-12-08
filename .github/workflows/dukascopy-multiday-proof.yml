@@ -36,6 +36,16 @@ jobs:
             done
           done
 
+      - name: Download five trading days of synchronized XAUUSD ticks
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 \
+            -i xauusd -from 2026-10-26 -to 2026-10-31 \
+            -t tick -f csv \
+            -dir ./dukascopy-multiday \
+            -fn xauusd-m5-ticks -v
+
       - name: Validate five-day data and calculate indicative spreads
         shell: bash
         run: |
@@ -90,19 +100,24 @@ jobs:
             m5Bid: normalized.m5bid, m5Ask: normalized.m5ask
           });
           if (!bundle.fullyAligned) fail("Production adapter reports Bid/Ask misalignment");
+          const tickCsv = fs.readFileSync(path.join(dir, "xauusd-m5-ticks.csv"), "utf8");
+          const normalizedTicks = adapter.normalizeTickCsv(tickCsv);
           const bridged = historicalBridge.build(bundle, {
-            m5Ticks: [],
+            m5Ticks: normalizedTicks,
             newsBlocked: false
           });
           if (!bridged.valid) fail("Historical bridge rejected real Dukascopy candle bundle");
           if (bridged.data.h1.length !== 113 || bridged.data.m15.length !== 452 || bridged.data.m5.length !== 1356) {
             fail("Historical bridge output candle counts differ from validated source counts");
           }
-          if (bridged.data.m5.some(c => c.Spread !== null)) {
-            fail("Missing tick spread must remain null; candle OHLC differences are not a substitute");
+          if (bridged.quality.m5CandlesWithTickSpread === 0 || bridged.quality.m5TickCoveragePercent <= 0) {
+            fail("No synchronized M5 tick spread coverage was produced");
           }
-          if (bridged.quality.executionReadiness !== false || bridged.quality.m5TickCoveragePercent !== 0) {
-            fail("Candle-only dataset must not be marked execution-ready");
+          if (bridged.data.m5.some(c => c.Spread !== null)) {
+            fail("Broker point-size conversion must remain null when pointSize is not configured");
+          }
+          if (bridged.quality.executionReadiness !== false) {
+            fail("Historical provider data must never enable execution readiness");
           }
 
           const report=[
@@ -123,8 +138,10 @@ jobs:
           report.push("", "## Production adapter and historical bridge integration", "");
           report.push("- GoldGuard Dukascopy Adapter V1.1 normalized all six downloaded CSVs and aligned Bid/Ask candles.");
           report.push("- GoldGuard Historical Bridge V1.0 converted " + bridged.data.h1.length + " H1, " + bridged.data.m15.length + " M15 and " + bridged.data.m5.length + " M5 candles.");
-          report.push("- Synchronized tick quotes were not included in this five-day candle artifact: M5 tick-spread coverage is 0%; all M5 Spread values remain null.");
-          report.push("- Execution readiness remains false. No point size or synthetic spread was assumed.");
+          report.push("- Synchronized Dukascopy ticks were normalized: " + normalizedTicks.length + " records.");
+          report.push("- Tick-derived M5 spread coverage: " + bridged.quality.m5TickCoveragePercent + "% (" + bridged.quality.m5CandlesWithTickSpread + "/" + bridged.quality.m5Candles + " candles).");
+          report.push("- Raw spread prices are preserved; point-based Spread remains null because no broker-specific point size was assumed.");
+          report.push("- Execution readiness remains false by design.");
           report.push("", "## Bid/Ask alignment and indicative open/close differences", "");
           for (const tf of tfs) {
             const bid=data.get(tf+"-bid"), ask=data.get(tf+"-ask");
@@ -151,7 +168,7 @@ jobs:
           );
           fs.writeFileSync(path.join(dir,"validation-report.md"),report.join("\n"));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report.join("\n"));
-          console.log("PASS: six datasets passed structural checks; production adapter and historical bridge converted all real candles. Tick spread coverage remains 0% and execution readiness false.");
+          console.log("PASS: six candle datasets and synchronized ticks passed; M5 tick-spread coverage " + bridged.quality.m5TickCoveragePercent + "%. Execution readiness remains false.");
           NODE
 
       - name: Run real Dukascopy data through GoldGuard historical signal pipeline
