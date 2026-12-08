@@ -49,7 +49,7 @@ assert.equal(bundle.fullyAligned,true);
 assert.equal(bundle.executionEnabled,false);
 assert.match(bundle.spreadPolicy,/SYNCHRONIZED TICK QUOTES/);
 
-const tickCsv = "timestamp,askPrice,bidPrice,askVolume,bidVolume\\n1793008800049,4017.955,4017.445,0.00012,0.00012\\n1793008800150,4017.955,4017.565,0.00012,0.00012";
+const tickCsv = "timestamp,askPrice,bidPrice,askVolume,bidVolume\n1793008800049,4017.955,4017.445,0.00012,0.00012\n1793008800150,4017.955,4017.565,0.00012,0.00012";
 const parsedTicks = adapter.normalizeTickCsv(tickCsv);
 assert.equal(parsedTicks.length, 2);
 assert.equal(parsedTicks[0].isoTime, "2026-10-26T10:00:00.049Z");
@@ -59,7 +59,7 @@ assert.equal(spreadSummary.count, 2);
 assert.ok(Math.abs(spreadSummary.min - 0.390) < 1e-9);
 assert.ok(Math.abs(spreadSummary.max - 0.510) < 1e-9);
 assert.ok(Math.abs(spreadSummary.mean - 0.450) < 1e-9);
-assert.throws(()=>adapter.normalizeTickCsv("timestamp,askPrice,bidPrice\\n1,4000,4001"),/Crossed quote/);
+assert.throws(()=>adapter.normalizeTickCsv("timestamp,askPrice,bidPrice\n1,4000,4001"),/Crossed quote/);
 assert.throws(()=>adapter.summarizeSpread([]),/Non-empty normalized tick array/);
 console.log("PASSED: 32");
 console.log("FAILED: 0");
