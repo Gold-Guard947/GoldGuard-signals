@@ -98,10 +98,18 @@ integration.analyze=function(data) {
 const result=global.GoldGuardBacktest.run(input);
 integration.analyze=originalAnalyze;
 assert.equal(result.valid,true,result.reason);
-const byTime=new Map(diagnostics.map(x=>[x.signalTime,x]));
-const joined=result.trades.map(t=>({...byTime.get(t.signalTime),signalTime:t.signalTime,outcome:t.outcome,rMultiple:t.rMultiple,direction:t.direction,exitReason:t.exitReason}));
+function timeKey(value) {
+  const ms = typeof value === "number" ? value : Date.parse(value);
+  return Number.isFinite(ms) ? String(ms) : String(value);
+}
+const byTime=new Map(diagnostics.map(x=>[timeKey(x.signalTime),x]));
+const joined=result.trades.map(t=>({...byTime.get(timeKey(t.signalTime)),signalTime:t.signalTime,outcome:t.outcome,rMultiple:t.rMultiple,direction:t.direction,exitReason:t.exitReason}));
 const orphan=joined.filter(x=>x.m15SweepDepthAtr===undefined);
-if(orphan.length) throw new Error("Trade-to-signal diagnostics join failed for "+orphan.length+" trades");
+if(orphan.length) {
+  const sample = result.trades.slice(0,3).map(t=>({tradeTime:t.signalTime,tradeKey:timeKey(t.signalTime)}));
+  const signalSample = diagnostics.slice(0,3).map(x=>({signalTime:x.signalTime,signalKey:timeKey(x.signalTime)}));
+  throw new Error("Trade-to-signal diagnostics join failed for "+orphan.length+" trades. Trade samples: "+JSON.stringify(sample)+"; signal samples: "+JSON.stringify(signalSample));
+}
 function average(rows,key) {
  const a=rows.map(x=>x[key]).filter(Number.isFinite);
  return a.length?Number((a.reduce((s,v)=>s+v,0)/a.length).toFixed(4)):null;
