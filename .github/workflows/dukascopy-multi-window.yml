@@ -10,6 +10,7 @@ on:
       - "test-dukascopy-real-artifact-integration.js"
       - "test-dukascopy-backtest-replay.js"
       - "test-dukascopy-sweep-quality-experiment.js"
+      - "test-dukascopy-signal-diagnostics.js"
       - "test-dukascopy-cost-sensitivity.js"
       - "dukascopy-adapter.js"
       - "dukascopy-historical-bridge.js"
@@ -138,6 +139,9 @@ jobs:
 
       - name: Replay historical window through Backtest Engine V1.3
         run: node test-dukascopy-backtest-replay.js dukascopy-window
+
+      - name: Generate trade-level signal feature diagnostics (research only)
+        run: node test-dukascopy-signal-diagnostics.js dukascopy-window
 
       - name: Experiment with M15 sweep-depth quality filter (research only)
         env:
