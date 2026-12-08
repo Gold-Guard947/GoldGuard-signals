@@ -1,0 +1,37 @@
+"use strict";
+const assert=require("node:assert/strict");
+const bridge=require("./dukascopy-historical-bridge.js");
+const D=300000, base=Date.UTC(2026,9,26);
+function aligned(tf,rows){
+  return {matched:rows.map(offset=>({bid:{timestamp:base+offset,open:4000,high:4005,low:3995,close:4002}}))};
+}
+const datasets={timeframes:{
+ H1:aligned("H1",[0]),M15:aligned("M15",[0,900000]),M5:aligned("M5",[0,D,2*D])
+}};
+const ticks=[
+ {timestamp:base+1000,spread:0.50},{timestamp:base+2000,spread:0.60},
+ {timestamp:base+D+1000,spread:0.40},{timestamp:base+D+2000,spread:0.50}
+];
+const result=bridge.build(datasets,{pointSize:0.01,m5Ticks:ticks,newsBlocked:false});
+assert.equal(result.valid,true);
+assert.equal(result.data.h1.length,1);
+assert.equal(result.data.h1[0].Timestamp,"2026.10.26 00:00:00");
+assert.equal(result.data.m5[0].Spread,55);
+assert.equal(result.data.m5[1].Spread,45);
+assert.equal(result.data.m5[2].Spread,null);
+assert.equal(result.quality.m5CandlesWithTickSpread,2);
+assert.equal(result.quality.m5CandlesMissingTickSpread,1);
+assert.equal(result.quality.m5TickCoveragePercent,66.67);
+assert.equal(result.quality.executionReadiness,false);
+assert.equal(result.data.m5[0].TickVolume,null);
+const noCoverage=bridge.build(datasets,{pointSize:0.01,m5Ticks:[],newsBlocked:true});
+assert.equal(noCoverage.quality.executionReadiness,false);
+assert.equal(noCoverage.data.m5.every(c=>c.Spread===null),true);
+assert.throws(()=>bridge.build(datasets,{m5Ticks:ticks}),/pointSize/);
+assert.throws(()=>bridge.build(datasets,{pointSize:0,m5Ticks:ticks}),/pointSize/);
+assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:[{timestamp:base,spread:-1}]}),/Invalid normalized synchronized tick/);
+assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:[{timestamp:base,spread:0.5},{timestamp:base,spread:0.6}]}),/unique and increasing/);
+assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:ticks,newsBlocked:"false"}),/newsBlocked/);
+console.log("PASSED: 13");
+console.log("FAILED: 0");
+console.log("TOTAL: 13");
