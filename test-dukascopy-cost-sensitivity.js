@@ -135,6 +135,34 @@ const results = scenarios.map(scenario => {
   };
 });
 
+// Guard the comparison itself, not only successful execution.
+const baseline = results[0].result;
+for (const scenario of results) {
+  const r = scenario.result;
+  if (r.candlesProcessed !== baseline.candlesProcessed ||
+      r.signalsChecked !== baseline.signalsChecked ||
+      r.totalTrades !== baseline.totalTrades ||
+      r.wins !== baseline.wins ||
+      r.losses !== baseline.losses) {
+    throw new Error(scenario.id + " changed the signal/trade sample; scenarios are not comparable");
+  }
+  if (r.executionReadiness !== false || r.commissionIncludedInEquity !== false) {
+    throw new Error(scenario.id + " violated historical-only / commission separation safeguards");
+  }
+}
+if (!(results[1].result.grossReturnPercent < baseline.grossReturnPercent) ||
+    !(results[2].result.grossReturnPercent < results[1].result.grossReturnPercent)) {
+  throw new Error("Increasing adverse slippage did not reduce gross return as expected");
+}
+for (const index of [3, 4]) {
+  const r = results[index].result;
+  if (!(r.totalCommissionUsdReportedSeparately > 0) ||
+      r.netReturnPercent !== null || r.netWinRatePercent !== null ||
+      r.performanceStatus !== "GROSS_ONLY_COMMISSION_NOT_CONVERTED") {
+    throw new Error(results[index].id + " commission must remain separately reported, not mislabeled as net performance");
+  }
+}
+
 const report = {
   status: "PASSED",
   mode: "HISTORICAL SIMULATION ONLY",
@@ -205,4 +233,6 @@ for (const s of results) {
     "%, maxDD=" + s.result.maxDrawdownPercent +
     "%, commissionUSD(separate)=" + s.result.totalCommissionUsdReportedSeparately);
 }
+console.log("PASS: same trade sample across scenarios; adverse slippage sensitivity is monotonic.");
+console.log("PASS: commission remains separate; no unsupported net-performance label.");
 console.log("Execution readiness: false");
