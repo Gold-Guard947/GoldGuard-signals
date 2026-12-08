@@ -1,7 +1,7 @@
 
 /*
 
- GOLDGUARD EXECUTION COST MODEL V1.3
+ GOLDGUARD EXECUTION COST MODEL V1.4
 
  Historical execution-cost calculator.
 
@@ -24,7 +24,7 @@
 
   "use strict";
 
-  const VERSION = "1.3";
+  const VERSION = "1.4";
 
   const DEFAULT_PROFILE = {
     broker: "Exness",
@@ -51,34 +51,27 @@
       };
     }
 
+    const spreadMode = config.spreadMode || "POINTS";
+    const priceMode = spreadMode === "PRICE";
+    if (spreadMode !== "POINTS" && !priceMode) return { valid: false, reason: "Invalid spread mode" };
     const pointSize = config.pointSize;
     const spreadPoints = config.spreadPoints;
     const slippagePoints = config.slippagePoints;
+    const spreadPrice = config.spreadPrice;
+    const slippagePrice = config.slippagePrice;
     const commissionPerLot = config.commissionPerLot;
 
     const commissionMode =
       config.commissionMode ||
       DEFAULT_PROFILE.commissionMode;
 
-    if (!validPositive(pointSize)) {
-      return {
-        valid: false,
-        reason: "Invalid symbol point size"
-      };
-    }
-
-    if (!validNonNegative(spreadPoints)) {
-      return {
-        valid: false,
-        reason: "Invalid spread points"
-      };
-    }
-
-    if (!validNonNegative(slippagePoints)) {
-      return {
-        valid: false,
-        reason: "Invalid slippage points"
-      };
+    if (priceMode) {
+      if (!validNonNegative(spreadPrice)) return { valid: false, reason: "Invalid raw spread price" };
+      if (!validNonNegative(slippagePrice)) return { valid: false, reason: "Invalid raw slippage price" };
+    } else {
+      if (!validPositive(pointSize)) return { valid: false, reason: "Invalid symbol point size" };
+      if (!validNonNegative(spreadPoints)) return { valid: false, reason: "Invalid spread points" };
+      if (!validNonNegative(slippagePoints)) return { valid: false, reason: "Invalid slippage points" };
     }
 
     if (!validNonNegative(commissionPerLot)) {
@@ -108,11 +101,10 @@
 
       symbol: config.symbol || null,
 
-      pointSize: pointSize,
-
-      spreadPoints: spreadPoints,
-
-      slippagePoints: slippagePoints,
+      spreadMode: spreadMode,
+      pointSize: priceMode ? null : pointSize,
+      spreadPoints: priceMode ? null : spreadPoints,
+      slippagePoints: priceMode ? null : slippagePoints,
 
       commissionPerLot: commissionPerLot,
 
@@ -122,9 +114,8 @@
 
       commissionMode: commissionMode,
 
-      spreadPrice: spreadPoints * pointSize,
-
-      slippagePrice: slippagePoints * pointSize
+      spreadPrice: priceMode ? spreadPrice : spreadPoints * pointSize,
+      slippagePrice: priceMode ? slippagePrice : slippagePoints * pointSize
 
     };
 
@@ -172,23 +163,19 @@
       };
     }
 
-    const spreadPoints =
-      spreadPointsOverride === undefined
-        ? settings.spreadPoints
-        : spreadPointsOverride;
-
-    if (!validNonNegative(spreadPoints)) {
-      return {
-        valid: false,
-        reason: "Invalid execution spread points"
-      };
+    let spreadPoints = null;
+    let spread = null;
+    if (settings.spreadMode === "PRICE") {
+      const raw = spreadPointsOverride && typeof spreadPointsOverride === "object"
+        ? spreadPointsOverride.spreadPrice : settings.spreadPrice;
+      if (!validNonNegative(raw)) return { valid: false, reason: "Invalid execution spread price" };
+      spread = raw;
+    } else {
+      spreadPoints = spreadPointsOverride === undefined ? settings.spreadPoints : spreadPointsOverride;
+      if (!validNonNegative(spreadPoints)) return { valid: false, reason: "Invalid execution spread points" };
+      spread = spreadPoints * settings.pointSize;
     }
-
-    const spread =
-      spreadPoints * settings.pointSize;
-
-    const slippage =
-      settings.slippagePrice;
+    const slippage = settings.slippagePrice;
 
     const usesAsk =
       (action === "ENTRY" && direction === "BUY") ||
@@ -231,8 +218,8 @@
         executionPrice.toFixed(10)
       ),
 
+      spreadMode: settings.spreadMode || "POINTS",
       spreadPoints: spreadPoints,
-
       spreadPrice: spread,
 
       spreadCost: usesAsk ? spread : 0,
@@ -355,7 +342,7 @@
   };
 
   console.log(
-    "GoldGuard Execution Cost Model V1.3 loaded."
+    "GoldGuard Execution Cost Model V1.4 loaded."
   );
 
 })();
