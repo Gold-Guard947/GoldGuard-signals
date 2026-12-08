@@ -41,7 +41,7 @@
     const tickInput=opts.m5Ticks;
     if(!Array.isArray(tickInput)) fail("M5 synchronized tick array is required; pass an empty array if unavailable");
     const ticks=tickInput;
-    const pointSize=ticks.length?validPointSize(opts.pointSize):null;
+    const pointSize=opts.pointSize===undefined||opts.pointSize===null?null:validPointSize(opts.pointSize);
     let previous=-Infinity;
     const byBucket=new Map();
     for(let i=0;i<ticks.length;i++){
