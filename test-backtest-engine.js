@@ -483,7 +483,7 @@
 
     test(
       "Simulation records the exact execution-cost assumptions",
-      result.executionCosts.spreadMode === "HISTORICAL_M5_CANDLE_OVERRIDE" &&
+      result.executionCosts.spreadMode === "POINTS" &&
       result.executionCosts.pointSize === 0.01 &&
       result.executionCosts.commissionPerLot === 0 &&
       result.executionCosts.commissionCurrency === "USD" &&
