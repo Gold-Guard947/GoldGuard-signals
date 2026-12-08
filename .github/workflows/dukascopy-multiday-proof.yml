@@ -183,6 +183,9 @@ jobs:
       - name: Replay real Dukascopy data through Backtest Engine V1.3
         run: node test-dukascopy-backtest-replay.js dukascopy-multiday
 
+      - name: Run illustrative historical execution cost sensitivity scenarios
+        run: node test-dukascopy-cost-sensitivity.js dukascopy-multiday
+
       - name: Upload extended raw data and report
         if: always()
         uses: actions/upload-artifact@v4
