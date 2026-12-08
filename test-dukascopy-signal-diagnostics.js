@@ -84,7 +84,7 @@ integration.analyze=function(data) {
   diagnostics.push({
     signalTime:m5c.timestamp,
     direction,
-    utcHour:Number(ts.slice(11,13)),
+    utcHour:new Date(ts).getUTCHours(),
     h1Bias:direction==="BUY"?"BULLISH":"BEARISH",
     h1EmaGapAtr:h1Atr?Math.abs(fast-slow)/h1Atr:null,
     h1FastEmaSlope5Atr:h1Atr?(fast-fastPrev)/h1Atr:null,
