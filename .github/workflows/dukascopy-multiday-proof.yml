@@ -126,7 +126,7 @@ jobs:
           const report=[
             "# Dukascopy XAUUSD extended historical provider proof",
             "",
-            "- Requested range: ${process.env.FROM_DATE} inclusive to ${process.env.TO_DATE} exclusive (UTC date parameters).",
+            `- Requested range: ${process.env.FROM_DATE} inclusive to ${process.env.TO_DATE} exclusive (UTC date parameters).`,
             "- Instrument: XAUUSD; timeframes M5, M15, H1; separate Bid and Ask OHLC exports.",
             "- Package: dukascopy-node 1.52.0.",
             "- Structural checks: non-empty CSV, required fields, positive finite prices, strictly increasing unique timestamps, valid OHLC relationships.",
