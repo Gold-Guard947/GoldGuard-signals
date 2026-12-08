@@ -59,7 +59,7 @@ assert.equal(result.mode, "HISTORICAL SIMULATION ONLY");
 assert.equal(result.executionCosts.spreadMode, "PRICE");
 assert.equal(result.executionCosts.pointSize, null);
 assert.equal(result.executionCosts.spreadSource, "DUKASCOPY TICK-DERIVED RAW PRICE SPREAD");
-assert.equal(result.executionCosts.executionReadiness, false);
+assert.equal(result.executionCosts.enabled, true);
 assert.equal(result.statistics.candlesProcessed, bridged.data.m5.length);
 assert.ok(Array.isArray(result.trades));
 assert.ok(result.totalTrades >= 0);
