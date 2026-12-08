@@ -35,9 +35,9 @@ const converted = bridge.build(bundle, {
   newsBlocked: false
 });
 assert.equal(converted.valid, true);
-assert.equal(converted.data.h1.length, bundle.h1Bid.length);
-assert.equal(converted.data.m15.length, bundle.m15Bid.length);
-assert.equal(converted.data.m5.length, bundle.m5Bid.length);
+assert.equal(converted.data.h1.length, bundle.timeframes.H1.matched.length);
+assert.equal(converted.data.m15.length, bundle.timeframes.M15.matched.length);
+assert.equal(converted.data.m5.length, bundle.timeframes.M5.matched.length);
 assert.ok(converted.quality.m5TickCoveragePercent > 0);
 assert.ok(converted.quality.m5CandlesWithTickSpread > 0);
 assert.equal(converted.quality.spreadPointConversionAvailable, false);
