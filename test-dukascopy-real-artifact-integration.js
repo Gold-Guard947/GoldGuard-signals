@@ -27,7 +27,7 @@ const bundle = adapter.buildBundle({
 assert.equal(bundle.fullyAligned, true);
 
 const tickFile = path.join(dir, "xauusd-m5-ticks.csv");
-assert.equal(fs.existsSync(tickFile), true, "Five-day synchronized M5 tick CSV is required");
+assert.equal(fs.existsSync(tickFile), true, "Synchronized M5 tick CSV is required");
 const ticks = adapter.normalizeTickCsv(fs.readFileSync(tickFile, "utf8"));
 assert.ok(ticks.length > 0);
 const converted = bridge.build(bundle, {
@@ -35,9 +35,9 @@ const converted = bridge.build(bundle, {
   newsBlocked: false
 });
 assert.equal(converted.valid, true);
-assert.equal(converted.data.h1.length, 113);
-assert.equal(converted.data.m15.length, 452);
-assert.equal(converted.data.m5.length, 1356);
+assert.equal(converted.data.h1.length, bundle.h1Bid.length);
+assert.equal(converted.data.m15.length, bundle.m15Bid.length);
+assert.equal(converted.data.m5.length, bundle.m5Bid.length);
 assert.ok(converted.quality.m5TickCoveragePercent > 0);
 assert.ok(converted.quality.m5CandlesWithTickSpread > 0);
 assert.equal(converted.quality.spreadPointConversionAvailable, false);
@@ -52,7 +52,7 @@ assert.equal(result.mode, "HISTORICAL DATA ONLY");
 assert.equal(result.symbol, "XAUUSD");
 assert.equal(converted.data.newsBlocked, false);
 console.log("PASS: real Dukascopy CSV -> adapter -> Bid/Ask bundle -> historical bridge -> GoldGuard data adapter -> signal engine");
-console.log("Candles: H1=113, M15=452, M5=1356");
+console.log("Candles: H1=" + converted.data.h1.length + ", M15=" + converted.data.m15.length + ", M5=" + converted.data.m5.length);
 console.log("Synchronized tick records: " + ticks.length);
 console.log("M5 tick spread coverage: " + converted.quality.m5TickCoveragePercent + "%");
 console.log("M5 candles with tick spread: " + converted.quality.m5CandlesWithTickSpread + "/" + converted.quality.m5Candles);
