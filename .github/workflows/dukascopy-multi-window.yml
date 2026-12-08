@@ -9,6 +9,7 @@ on:
       - "test-dukascopy-regime-summary.js"
       - "test-dukascopy-real-artifact-integration.js"
       - "test-dukascopy-backtest-replay.js"
+      - "test-dukascopy-sweep-quality-experiment.js"
       - "test-dukascopy-cost-sensitivity.js"
       - "dukascopy-adapter.js"
       - "dukascopy-historical-bridge.js"
@@ -137,6 +138,11 @@ jobs:
 
       - name: Replay historical window through Backtest Engine V1.3
         run: node test-dukascopy-backtest-replay.js dukascopy-window
+
+      - name: Experiment with M15 sweep-depth quality filter (research only)
+        env:
+          MIN_M15_SWEEP_DEPTH_ATR: "0.20"
+        run: node test-dukascopy-sweep-quality-experiment.js dukascopy-window
 
       - name: Run illustrative execution-cost sensitivity scenarios
         run: node test-dukascopy-cost-sensitivity.js dukascopy-window
