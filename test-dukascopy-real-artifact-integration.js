@@ -26,17 +26,25 @@ const bundle = adapter.buildBundle({
 });
 assert.equal(bundle.fullyAligned, true);
 
+const tickFile = path.join(dir, "xauusd-m5-ticks.csv");
+assert.equal(fs.existsSync(tickFile), true, "Five-day synchronized M5 tick CSV is required");
+const ticks = adapter.normalizeTickCsv(fs.readFileSync(tickFile, "utf8"));
+assert.ok(ticks.length > 0);
 const converted = bridge.build(bundle, {
-  m5Ticks: [],
+  m5Ticks: ticks,
   newsBlocked: false
 });
 assert.equal(converted.valid, true);
 assert.equal(converted.data.h1.length, 113);
 assert.equal(converted.data.m15.length, 452);
 assert.equal(converted.data.m5.length, 1356);
-assert.equal(converted.quality.m5TickCoveragePercent, 0);
+assert.ok(converted.quality.m5TickCoveragePercent > 0);
+assert.ok(converted.quality.m5CandlesWithTickSpread > 0);
+assert.equal(converted.quality.spreadPointConversionAvailable, false);
 assert.equal(converted.quality.executionReadiness, false);
-assert.equal(converted.data.m5.every(c => c.Spread === null), true);
+assert.ok(converted.data.m5.some(c => c.SpreadPrice !== null));
+assert.ok(converted.data.m5.every(c => c.Spread === null));
+assert.equal(converted.quality.executionReadiness, false);
 
 const result = global.GoldGuardHistoricalIntegration.analyze(converted.data);
 assert.ok(["WAIT","BUY","SELL"].includes(result.status));
@@ -45,6 +53,8 @@ assert.equal(result.symbol, "XAUUSD");
 assert.equal(converted.data.newsBlocked, false);
 console.log("PASS: real Dukascopy CSV -> adapter -> Bid/Ask bundle -> historical bridge -> GoldGuard data adapter -> signal engine");
 console.log("Candles: H1=113, M15=452, M5=1356");
-console.log("M5 tick spread coverage: 0% (missing values remain null)");
+console.log("Synchronized tick records: " + ticks.length);
+console.log("M5 tick spread coverage: " + converted.quality.m5TickCoveragePercent + "%");
+console.log("M5 candles with tick spread: " + converted.quality.m5CandlesWithTickSpread + "/" + converted.quality.m5Candles);
 console.log("Execution readiness: false; manual/historical research only");
 console.log("Signal engine result: " + result.status + " — " + result.reason);
