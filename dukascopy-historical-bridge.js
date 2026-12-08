@@ -64,14 +64,16 @@
           Timestamp:formatUtc(c.timestamp),
           Open:c.open,High:c.high,Low:c.low,Close:c.close,
           TickVolume:null,
-          Spread:tf==="M5"&&spreadPrice!==null?spreadPrice/pointSize:null
+          SpreadPrice:tf==="M5"?spreadPrice:null,
+          Spread:tf==="M5"&&spreadPrice!==null&&pointSize!==null?spreadPrice/pointSize:null
         };
       });
     }
     const h1=convert(data.timeframes&&data.timeframes.H1,"H1");
     const m15=convert(data.timeframes&&data.timeframes.M15,"M15");
     const m5=convert(data.timeframes&&data.timeframes.M5,"M5");
-    const missing=m5.filter(c=>c.Spread===null).length;
+    const missing=m5.filter(c=>c.SpreadPrice===null).length;
+    const missingPoints=m5.filter(c=>c.Spread===null).length;
     return Object.freeze({
       valid:true,
       data:Object.freeze({symbol:"XAUUSD",h1,m15,m5,newsBlocked:opts.newsBlocked}),
@@ -84,9 +86,13 @@
         m5CandlesWithTickSpread:m5.length-missing,
         m5CandlesMissingTickSpread:missing,
         m5TickCoveragePercent:m5.length?Number(((m5.length-missing)/m5.length*100).toFixed(2)):0,
+        m5CandlesWithSpreadPoints:m5.length-missingPoints,
+        spreadPointCoveragePercent:m5.length?Number(((m5.length-missingPoints)/m5.length*100).toFixed(2)):0,
         spreadMethod:"MEDIAN OF SYNCHRONIZED ASK-BID TICK SPREADS WITHIN EACH UTC M5 CANDLE",
         missingSpreadPolicy:"MISSING VALUES PRESERVED AS NULL; NO ZERO OR FORWARD-FILL",
-        executionReadiness:missing===0&&m5.length>0
+        executionReadiness:false,
+        executionReadinessReason:"HISTORICAL PROVIDER VALIDATION ONLY; BROKER POINT SIZE, EXECUTION COSTS AND LIVE FEED NOT VERIFIED",
+        spreadPointConversionAvailable:pointSize!==null
       }),
       mode:"HISTORICAL DATA ONLY"
     });
