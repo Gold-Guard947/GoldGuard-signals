@@ -80,9 +80,9 @@ test("Execution cost component loads correctly", function () {
 
 // TEST 2: Version verification.
 
-test("Execution cost version is 1.3", function () {
+test("Execution cost version is 1.4", function () {
 
-  assert.strictEqual(cost.version, "1.3");
+  assert.strictEqual(cost.version, "1.4");
 
 });
 
@@ -420,6 +420,12 @@ test("PER_SIDE commission requires an action and charges each side", function ()
 });
 
 console.log("");
+const rawPriceSettings = cost.create({ spreadMode: "PRICE", spreadPrice: 0, slippagePrice: 0.02, commissionPerLot: 0, commissionCurrency: "USD" });
+test("Raw-price mode requires no point size", function () { assert.strictEqual(rawPriceSettings.valid, true); assert.strictEqual(rawPriceSettings.pointSize, null); });
+test("Tick spread is applied directly", function () { const r = cost.calculateExecution("ENTRY", "BUY", 4000, rawPriceSettings, { spreadPrice: 0.53 }); assert.strictEqual(r.executionPrice, 4000.55); assert.strictEqual(r.spreadPrice, 0.53); });
+test("Missing raw spread is rejected", function () { assert.strictEqual(cost.calculateExecution("ENTRY", "BUY", 4000, rawPriceSettings, { spreadPrice: null }).valid, false); });
+test("Negative raw spread is rejected", function () { assert.strictEqual(cost.create({ spreadMode: "PRICE", spreadPrice: -1, slippagePrice: 0, commissionPerLot: 0, commissionCurrency: "USD" }).valid, false); });
+
 console.log("==================================");
 console.log(" GOLDGUARD EXECUTION COST REPORT");
 console.log("==================================");
