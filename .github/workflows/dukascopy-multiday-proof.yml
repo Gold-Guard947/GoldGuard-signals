@@ -141,6 +141,9 @@ jobs:
           report.push("- Synchronized Dukascopy ticks were normalized: " + normalizedTicks.length + " records.");
           report.push("- Tick-derived M5 spread coverage: " + bridged.quality.m5TickCoveragePercent + "% (" + bridged.quality.m5CandlesWithTickSpread + "/" + bridged.quality.m5Candles + " candles).");
           report.push("- Raw spread prices are preserved; point-based Spread remains null because no broker-specific point size was assumed.");
+          const tickSpreadStats = adapter.summarizeSpread(normalizedTicks);
+          report.push("- Raw tick spread price stats (same-time Ask-Bid): median " + tickSpreadStats.median.toFixed(3) + ", mean " + tickSpreadStats.mean.toFixed(3) + ", p95 " + tickSpreadStats.p95.toFixed(3) + ", p99 " + tickSpreadStats.p99.toFixed(3) + ", max " + tickSpreadStats.max.toFixed(3) + ".");
+          report.push("- Point-based spread is not populated because no broker-specific point size was supplied.");
           report.push("- Execution readiness remains false by design.");
           report.push("", "## Bid/Ask alignment and indicative open/close differences", "");
           for (const tf of tfs) {
