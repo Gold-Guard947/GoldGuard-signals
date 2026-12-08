@@ -38,10 +38,10 @@
     if(!data||typeof data!=="object") fail("Validated Dukascopy datasets are required");
     const opts=options||{};
     if(typeof opts.newsBlocked!=="boolean") fail("Verified boolean newsBlocked status is required");
-    const pointSize=validPointSize(opts.pointSize);
     const tickInput=opts.m5Ticks;
     if(!Array.isArray(tickInput)) fail("M5 synchronized tick array is required; pass an empty array if unavailable");
     const ticks=tickInput;
+    const pointSize=ticks.length?validPointSize(opts.pointSize):null;
     let previous=-Infinity;
     const byBucket=new Map();
     for(let i=0;i<ticks.length;i++){
