@@ -1,0 +1,65 @@
+name: GoldGuard Dukascopy Locked Candidate V2 Holdout
+on:
+  push:
+    branches: [provider-proof-dukascopy]
+    paths:
+      - ".github/workflows/dukascopy-candidate-v2-holdout.yml"
+      - "test-dukascopy-candidate-v2-holdout.js"
+      - "dukascopy-adapter.js"
+      - "dukascopy-historical-bridge.js"
+      - "data-adapter.js"
+      - "execution-cost.js"
+      - "signal-engine.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  holdout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: november-early
+            from: "2026-11-02"
+            to: "2026-11-14"
+          - label: november-late
+            from: "2026-11-16"
+            to: "2026-11-28"
+    env:
+      FROM_DATE: ${{ matrix.from }}
+      TO_DATE: ${{ matrix.to }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download XAUUSD Bid Ask M5 M15 H1 candles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-candidate-v2
+          for tf in m5 m15 h1; do
+            for side in bid ask; do
+              npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t "${tf}" -p "${side}" -f csv -dir ./dukascopy-candidate-v2 -fn "xauusd-${tf}-${side}" -v
+            done
+          done
+      - name: Download synchronized XAUUSD ticks
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t tick -f csv -dir ./dukascopy-candidate-v2 -fn xauusd-m5-ticks -v
+      - name: Run locked candidate V2 against untouched dates
+        run: node test-dukascopy-candidate-v2-holdout.js dukascopy-candidate-v2
+      - name: Upload holdout data and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-candidate-v2-holdout-${{ matrix.label }}
+          path: dukascopy-candidate-v2/
+          if-no-files-found: warn
+          retention-days: 14
