@@ -1,0 +1,71 @@
+name: GoldGuard Dukascopy Alternative Trend Pullback V3 Research
+on:
+  push:
+    branches: [provider-proof-dukascopy]
+    paths:
+      - ".github/workflows/dukascopy-trend-pullback-v3.yml"
+      - "test-dukascopy-trend-pullback-v3.js"
+      - "dukascopy-adapter.js"
+      - "dukascopy-historical-bridge.js"
+      - "data-adapter.js"
+      - "execution-cost.js"
+      - "signal-engine.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: august-early
+            from: "2026-08-03"
+            to: "2026-08-15"
+          - label: september-early
+            from: "2026-09-07"
+            to: "2026-09-19"
+          - label: october-late
+            from: "2026-10-19"
+            to: "2026-10-31"
+          - label: december-latest-holdout
+            from: "2026-12-01"
+            to: "2026-12-08"
+    env:
+      FROM_DATE: ${{ matrix.from }}
+      TO_DATE: ${{ matrix.to }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download XAUUSD Bid Ask M5 M15 H1 candles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-trend-v3
+          for tf in m5 m15 h1; do
+            for side in bid ask; do
+              npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t "${tf}" -p "${side}" -f csv -dir ./dukascopy-trend-v3 -fn "xauusd-${tf}-${side}" -v
+            done
+          done
+      - name: Download synchronized XAUUSD ticks
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t tick -f csv -dir ./dukascopy-trend-v3 -fn xauusd-m5-ticks -v
+      - name: Evaluate alternative V3 against historical windows
+        run: node test-dukascopy-trend-pullback-v3.js dukascopy-trend-v3
+      - name: Upload raw data and V3 report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-trend-pullback-v3-${{ matrix.label }}
+          path: dukascopy-trend-v3/
+          if-no-files-found: warn
+          retention-days: 14
