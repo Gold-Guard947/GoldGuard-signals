@@ -63,7 +63,11 @@ function atr(candles,n=14) {
 integration.analyze=function(data) {
   const analysis=originalAnalyze(data);
   if(!analysis?.result || !["BUY","SELL"].includes(analysis.result.status)) return analysis;
-  const h1=data.h1,m15=data.m15,m5=data.m5;
+  const h1Result=global.GoldGuardDataAdapter.convertCandles(data.h1);
+  const m15Result=global.GoldGuardDataAdapter.convertCandles(data.m15);
+  const m5Result=global.GoldGuardDataAdapter.convertCandles(data.m5);
+  if(!h1Result.valid||!m15Result.valid||!m5Result.valid) throw new Error("Cannot normalize candles for signal diagnostics");
+  const h1=h1Result.candles,m15=m15Result.candles,m5=m5Result.candles;
   const direction=analysis.result.status;
   const cur=m15[m15.length-1],prev=m15.slice(-11,-1);
   const pLow=Math.min(...prev.map(c=>c.low)),pHigh=Math.max(...prev.map(c=>c.high));
