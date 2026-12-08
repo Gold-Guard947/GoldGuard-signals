@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const dir = process.argv[2] || "dukascopy-multiday";
+const fromDate = process.env.FROM_DATE || "2026-10-19";
+const toDate = process.env.TO_DATE || "2026-10-31";
 global.window = global;
 
 const dukascopy = require("./dukascopy-adapter.js");
@@ -69,7 +71,7 @@ const report = {
   mode: result.mode,
   symbol: "XAUUSD",
   provider: "Dukascopy",
-  requestedRangeUtc: { fromInclusive: "2026-10-26", toExclusive: "2026-10-31" },
+  requestedRangeUtc: { fromInclusive: fromDate, toExclusive: toDate },
   input: {
     h1Candles: bridged.data.h1.length,
     m15Candles: bridged.data.m15.length,
@@ -157,7 +159,7 @@ const md = [
   ""
 ];
 fs.writeFileSync(path.join(dir, "backtest-replay-report.md"), md.join("\n"));
-console.log("PASS: real five-day Dukascopy dataset replayed through GoldGuard Backtest Engine V" + result.version);
+console.log("PASS: real extended-range Dukascopy dataset replayed through GoldGuard Backtest Engine V" + result.version);
 console.log("Candles processed: " + result.statistics.candlesProcessed);
 console.log("Signals checked: " + result.statistics.signalsChecked);
 console.log("Closed trades: " + result.totalTrades);
