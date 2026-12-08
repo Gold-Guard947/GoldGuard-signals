@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/dukascopy-candidate-v2-holdout.yml"
       - "test-dukascopy-candidate-v2-holdout.js"
+      - "test-dukascopy-sweep-depth-locked.js"
       - "dukascopy-adapter.js"
       - "dukascopy-historical-bridge.js"
       - "data-adapter.js"
@@ -55,6 +56,8 @@ jobs:
           npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t tick -f csv -dir ./dukascopy-candidate-v2 -fn xauusd-m5-ticks -v
       - name: Run locked candidate V2 against untouched dates
         run: node test-dukascopy-candidate-v2-holdout.js dukascopy-candidate-v2
+      - name: Run frozen 0.20 ATR sweep-depth-only comparison
+        run: node test-dukascopy-sweep-depth-locked.js dukascopy-candidate-v2
       - name: Upload holdout data and reports
         if: always()
         uses: actions/upload-artifact@v4
