@@ -5,14 +5,13 @@ const path = require("node:path");
 const dir = process.argv[2] || "dukascopy-regime";
 const replay = JSON.parse(fs.readFileSync(path.join(dir, "backtest-replay-report.json"), "utf8"));
 const costs = JSON.parse(fs.readFileSync(path.join(dir, "cost-sensitivity-report.json"), "utf8"));
-const validation = fs.readFileSync(path.join(dir, "validation-report.md"), "utf8");
+const validation = fs.readFileSync(path.join(dir, "window-validation-report.md"), "utf8");
 
 if (replay.status !== "PASSED" || costs.status !== "PASSED") throw new Error("A prerequisite report did not pass");
 if (replay.executionAssumptions.executionReadiness !== false) throw new Error("Execution readiness must remain false");
 if (replay.input.m5TickSpreadCoveragePercent !== 100) throw new Error("M5 tick spread coverage must be 100%");
-if (!validation.includes("Execution readiness remains false")) throw new Error("Provider validation safeguard missing");
+if (!validation.includes("- Execution readiness: false")) throw new Error("Provider validation safeguard missing");
 
-const m5 = JSON.parse("null");
 const baseline = costs.scenarios.find(x => x.id === "ZERO_COST_PLACEHOLDER");
 const stress = costs.scenarios.find(x => x.id === "ILLUSTRATIVE_COMBINED_STRESS");
 if (!baseline || !stress) throw new Error("Required cost scenarios missing");
