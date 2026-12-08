@@ -1,0 +1,74 @@
+name: GoldGuard XAUUSD Strategy Family Competition
+on:
+  push:
+    branches: [provider-proof-dukascopy]
+    paths:
+      - ".github/workflows/dukascopy-strategy-family-competition.yml"
+      - "test-dukascopy-strategy-family-competition.js"
+      - "dukascopy-adapter.js"
+      - "dukascopy-historical-bridge.js"
+      - "data-adapter.js"
+      - "execution-cost.js"
+      - "signal-engine.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: august-2026
+            from: "2026-08-03"
+            to: "2026-08-15"
+          - label: september-2026
+            from: "2026-09-07"
+            to: "2026-09-19"
+          - label: october-2026
+            from: "2026-10-19"
+            to: "2026-10-31"
+          - label: november-early-2026
+            from: "2026-11-02"
+            to: "2026-11-14"
+          - label: november-late-2026
+            from: "2026-11-16"
+            to: "2026-11-28"
+    env:
+      FROM_DATE: ${{ matrix.from }}
+      TO_DATE: ${{ matrix.to }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download XAUUSD Bid Ask candles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-strategy-competition
+          for tf in m5 m15 h1; do
+            for side in bid ask; do
+              npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t "${tf}" -p "${side}" -f csv -dir ./dukascopy-strategy-competition -fn "xauusd-${tf}-${side}" -v
+            done
+          done
+      - name: Download synchronized XAUUSD tick data
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t tick -f csv -dir ./dukascopy-strategy-competition -fn xauusd-m5-ticks -v
+      - name: Compare four strategy families on identical historical data
+        run: node test-dukascopy-strategy-family-competition.js dukascopy-strategy-competition
+      - name: Upload raw quotes and complete strategy reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-strategy-competition-${{ matrix.label }}
+          path: dukascopy-strategy-competition/
+          if-no-files-found: warn
+          retention-days: 14
