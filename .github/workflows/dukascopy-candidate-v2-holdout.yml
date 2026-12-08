@@ -1,10 +1,12 @@
-name: GoldGuard Dukascopy Locked Candidate V2 Holdout
+name: GoldGuard Dukascopy Locked Candidate V3 and Reward Risk Research
 on:
   push:
     branches: [provider-proof-dukascopy]
     paths:
       - ".github/workflows/dukascopy-candidate-v2-holdout.yml"
-      - "test-dukascopy-candidate-v2-holdout.js"\n      - "test-dukascopy-candidate-v3-holdout.js"\n      - "test-dukascopy-reward-risk-sensitivity.js"
+      - "test-dukascopy-candidate-v2-holdout.js"
+      - "test-dukascopy-candidate-v3-holdout.js"
+      - "test-dukascopy-reward-risk-sensitivity.js"
       - "test-dukascopy-sweep-depth-locked.js"
       - "dukascopy-adapter.js"
       - "dukascopy-historical-bridge.js"
@@ -54,15 +56,19 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes dukascopy-node@1.52.0 -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" -t tick -f csv -dir ./dukascopy-candidate-v2 -fn xauusd-m5-ticks -v
-      - name: Run locked candidate V2 against untouched dates
+      - name: Run baseline and V2 comparison
         run: node test-dukascopy-candidate-v2-holdout.js dukascopy-candidate-v2
-      - name: Run frozen 0.20 ATR sweep-depth-only comparison
+      - name: Run frozen sweep-depth-only comparison
         run: node test-dukascopy-sweep-depth-locked.js dukascopy-candidate-v2
+      - name: Run frozen V3 sweep-depth and rejection candidate
+        run: node test-dukascopy-candidate-v3-holdout.js dukascopy-candidate-v2
+      - name: Compare fixed reward-risk profiles on identical signals
+        run: node test-dukascopy-reward-risk-sensitivity.js dukascopy-candidate-v2
       - name: Upload holdout data and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: goldguard-candidate-v2-holdout-${{ matrix.label }}
+          name: goldguard-candidate-v3-holdout-${{ matrix.label }}
           path: dukascopy-candidate-v2/
           if-no-files-found: warn
           retention-days: 14
