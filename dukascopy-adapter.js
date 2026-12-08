@@ -125,8 +125,8 @@
       const r = rows[i];
       const timestamp = parseTime(r.timestamp ?? r.time ?? r.date ?? r.Timestamp);
       if (timestamp === null || timestamp <= previous) fail("Tick timestamps must be valid, unique and increasing at row " + i);
-      const bid = finitePositive(r.bid ?? r.Bid ?? r.bidPrice ?? r.BidPrice, "Tick Bid at row " + i);
-      const ask = finitePositive(r.ask ?? r.Ask ?? r.askPrice ?? r.AskPrice, "Tick Ask at row " + i);
+      const bid = finitePositive(r.bid ?? r.Bid ?? r.bidPrice ?? r.BidPrice ?? r.bidprice, "Tick Bid at row " + i);
+      const ask = finitePositive(r.ask ?? r.Ask ?? r.askPrice ?? r.AskPrice ?? r.askprice, "Tick Ask at row " + i);
       if (ask < bid) fail("Crossed quote (Ask below Bid) at tick " + i);
       ticks.push(Object.freeze({ timestamp, isoTime: new Date(timestamp).toISOString(), bid, ask, spread: ask - bid }));
       previous = timestamp;
