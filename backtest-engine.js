@@ -847,6 +847,7 @@
       executionCosts: {
 
         enabled: true,
+        executionReadiness: false,
         spreadMode: priceMode ? "PRICE" : "POINTS",
 
         broker: costConfig.broker || null,
@@ -979,7 +980,7 @@
   };
 
   console.log(
-    "GoldGuard Backtest Engine V1.2 loaded."
+    "GoldGuard Backtest Engine V1.3 loaded."
   );
 
 })();
