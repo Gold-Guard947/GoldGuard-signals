@@ -207,6 +207,7 @@
       const tickVolume = candle.TickVolume;
 
       const spread = candle.Spread;
+      const spreadPrice = candle.SpreadPrice;
 
       if (
 
@@ -260,6 +261,11 @@
 
       }
 
+      if (spreadPrice !== undefined && spreadPrice !== null &&
+          (!Number.isFinite(spreadPrice) || spreadPrice < 0)) {
+        return { valid: false, reason: "Invalid raw spread price at index " + i };
+      }
+
       converted.push({
 
         timestamp: timestamp,
@@ -276,7 +282,8 @@
 
         tickVolume: tickVolume,
 
-        spread: spread
+        spread: spread,
+        spreadPrice: spreadPrice
 
       });
 
