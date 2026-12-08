@@ -24,7 +24,8 @@ assert.equal(result.quality.m5CandlesMissingTickSpread,1);
 assert.equal(result.quality.m5TickCoveragePercent,66.67);
 assert.equal(result.quality.executionReadiness,false);
 assert.equal(result.data.m5[0].TickVolume,null);
-const noCoverage=bridge.build(datasets,{pointSize:0.01,m5Ticks:[],newsBlocked:true});
+const noCoverage=bridge.build(datasets,{m5Ticks:[],newsBlocked:true});
+assert.equal(noCoverage.quality.pointSize,null);
 assert.equal(noCoverage.quality.executionReadiness,false);
 assert.equal(noCoverage.data.m5.every(c=>c.Spread===null),true);
 assert.throws(()=>bridge.build(datasets,{m5Ticks:ticks,newsBlocked:false}),/pointSize/);
@@ -32,6 +33,6 @@ assert.throws(()=>bridge.build(datasets,{pointSize:0,m5Ticks:ticks,newsBlocked:f
 assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:[{timestamp:base,spread:-1}],newsBlocked:false}),/Invalid normalized synchronized tick/);
 assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:[{timestamp:base,spread:0.5},{timestamp:base,spread:0.6}],newsBlocked:false}),/unique and increasing/);
 assert.throws(()=>bridge.build(datasets,{pointSize:0.01,m5Ticks:ticks,newsBlocked:"false"}),/newsBlocked/);
-console.log("PASSED: 13");
+console.log("PASSED: 14");
 console.log("FAILED: 0");
-console.log("TOTAL: 13");
+console.log("TOTAL: 14");
