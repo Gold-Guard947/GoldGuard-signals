@@ -1,4 +1,4 @@
-name: GoldGuard Dukascopy Multi-Day Proof
+name: GoldGuard Dukascopy Extended Historical Proof
 
 on:
   push:
@@ -11,9 +11,12 @@ permissions:
 
 jobs:
   multi-day-proof:
-    name: XAUUSD five-day Bid Ask consistency test
+    name: XAUUSD extended Bid Ask and tick consistency test
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
+    env:
+      FROM_DATE: 2026-10-19
+      TO_DATE: 2026-10-31
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -21,7 +24,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Download five trading days of XAUUSD candles
+      - name: Download extended XAUUSD candle history
         shell: bash
         run: |
           set -euo pipefail
@@ -29,24 +32,24 @@ jobs:
           for timeframe in m5 m15 h1; do
             for side in bid ask; do
               npx --yes dukascopy-node@1.52.0 \
-                -i xauusd -from 2026-10-26 -to 2026-10-31 \
+                -i xauusd -from ${FROM_DATE} -to ${TO_DATE} \
                 -t "${timeframe}" -p "${side}" -f csv \
                 -dir ./dukascopy-multiday \
                 -fn "xauusd-${timeframe}-${side}" -v
             done
           done
 
-      - name: Download five trading days of synchronized XAUUSD ticks
+      - name: Download extended synchronized XAUUSD tick history
         shell: bash
         run: |
           set -euo pipefail
           npx --yes dukascopy-node@1.52.0 \
-            -i xauusd -from 2026-10-26 -to 2026-10-31 \
+            -i xauusd -from ${FROM_DATE} -to ${TO_DATE} \
             -t tick -f csv \
             -dir ./dukascopy-multiday \
             -fn xauusd-m5-ticks -v
 
-      - name: Validate five-day data and calculate indicative spreads
+      - name: Validate extended data and calculate indicative spreads
         shell: bash
         run: |
           set -euo pipefail
@@ -107,7 +110,7 @@ jobs:
             newsBlocked: false
           });
           if (!bridged.valid) fail("Historical bridge rejected real Dukascopy candle bundle");
-          if (bridged.data.h1.length !== 113 || bridged.data.m15.length !== 452 || bridged.data.m5.length !== 1356) {
+          if (bridged.data.h1.length !== data.get("h1-bid").length || bridged.data.m15.length !== data.get("m15-bid").length || bridged.data.m5.length !== data.get("m5-bid").length) {
             fail("Historical bridge output candle counts differ from validated source counts");
           }
           if (bridged.quality.m5CandlesWithTickSpread === 0 || bridged.quality.m5TickCoveragePercent <= 0) {
@@ -121,9 +124,9 @@ jobs:
           }
 
           const report=[
-            "# Dukascopy XAUUSD five-day provider proof",
+            "# Dukascopy XAUUSD extended historical provider proof",
             "",
-            "- Requested range: 2026-10-26 inclusive to 2026-10-31 exclusive (UTC date parameters).",
+            "- Requested range: ${process.env.FROM_DATE} inclusive to ${process.env.TO_DATE} exclusive (UTC date parameters).",
             "- Instrument: XAUUSD; timeframes M5, M15, H1; separate Bid and Ask OHLC exports.",
             "- Package: dukascopy-node 1.52.0.",
             "- Structural checks: non-empty CSV, required fields, positive finite prices, strictly increasing unique timestamps, valid OHLC relationships.",
@@ -180,11 +183,11 @@ jobs:
       - name: Replay real Dukascopy data through Backtest Engine V1.3
         run: node test-dukascopy-backtest-replay.js dukascopy-multiday
 
-      - name: Upload five-day raw data and report
+      - name: Upload extended raw data and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: goldguard-dukascopy-xauusd-five-day-2026-10-26
+          name: goldguard-dukascopy-xauusd-extended-2026-10-19
           path: dukascopy-multiday/
           if-no-files-found: warn
           retention-days: 14
