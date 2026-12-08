@@ -293,7 +293,7 @@ test("Backtest engine loads correctly", function () {
 
   assert.strictEqual(
     window.GoldGuardBacktest.version,
-    "1.2"
+    "1.3"
   );
 
   assert.strictEqual(
