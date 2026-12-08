@@ -1,0 +1,50 @@
+name: GoldGuard Dukascopy Backtest V1.3 Tests
+
+on:
+  push:
+    branches:
+      - provider-proof-dukascopy
+    paths:
+      - "backtest-engine.js"
+      - "execution-cost.js"
+      - "data-adapter.js"
+      - "test-backtest-node.js"
+      - "test-backtest-engine-v1.2.js"
+      - "test-execution-cost.js"
+      - ".github/workflows/dukascopy-backtest-v13.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  raw-price-spread-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Syntax-check updated engine and tests
+        run: |
+          set -e
+          node --check data-adapter.js
+          node --check execution-cost.js
+          node --check backtest-engine.js
+          node --check test-execution-cost.js
+          node --check test-backtest-node.js
+          node --check test-backtest-engine-v1.2.js
+
+      - name: Run execution-cost regression tests
+        run: node test-execution-cost.js
+
+      - name: Run backtest engine V1.2 compatibility suite
+        run: node test-backtest-engine-v1.2.js
+
+      - name: Run backtest V1.3 raw-price spread regression suite
+        run: node test-backtest-node.js
