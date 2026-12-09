@@ -238,6 +238,41 @@
 
     }
 
+    if (data.strategy === "GLP") {
+      const glp = window.GoldGuardGLP;
+      const lastM5 = m5.candles[m5.candles.length - 1];
+      if (!glp || typeof glp.analyze !== "function") {
+        return wait("GLP research engine unavailable");
+      }
+      if (!lastM5 || !Number.isFinite(lastM5.spreadPrice)) {
+        return wait("GLP requires the latest closed M5 tick-derived raw spread price");
+      }
+      let glpResult;
+      try {
+        glpResult = glp.analyze({
+          symbol: data.symbol || "XAUUSD",
+          h1: h1.candles,
+          m15: m15.candles,
+          m5: m5.candles,
+          closedCandles: true,
+          newsStatus: data.newsStatus,
+          spreadPrice: lastM5.spreadPrice
+        }, data.glpConfig || {});
+      } catch (error) {
+        return wait("GLP research analysis failed safely");
+      }
+      if (!glpResult || !["WAIT", "BUY", "SELL"].includes(glpResult.status)) {
+        return wait("GLP returned an invalid status");
+      }
+      return {
+        status: glpResult.status,
+        reason: glpResult.reason || null,
+        result: glpResult,
+        mode: "HISTORICAL DATA ONLY",
+        symbol: data.symbol || "XAUUSD"
+      };
+    }
+
     let result;
 
     try {
