@@ -16,6 +16,10 @@ on:
       - "test-historical-news-calendar.js"
       - "historical-news-import-audit.js"
       - "test-historical-news-import-audit.js"
+      - "dukascopy-historical-bridge.js"
+      - "test-dukascopy-historical-bridge.js"
+      - "dukascopy-historical-bridge.js"
+      - "test-dukascopy-historical-bridge.js"
       - "execution-cost.js"
       - "data-adapter.js"
       - ".github/workflows/glp-v1-tests.yml"
@@ -55,3 +59,4 @@ jobs:
       - run: node test-glp-backtest-positive-path.js
       - run: node test-historical-news-calendar.js
       - run: node test-historical-news-import-audit.js
+      - run: node test-dukascopy-historical-bridge.js
