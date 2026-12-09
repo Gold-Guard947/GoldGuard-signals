@@ -1,0 +1,14 @@
+"use strict";
+const assert=require("node:assert/strict");
+const engine=require("./goldguard-glp-v1.js");
+const base={h1:[],m15:[],m5:[],closedCandles:true,newsBlocked:false,spreadPoints:20,pointSize:0.01};
+assert.equal(engine.analyze(null).status,"WAIT");
+assert.equal(engine.analyze(base).status,"WAIT");
+assert.match(engine.analyze({...base,closedCandles:false}).reason,/Closed-candle/);
+assert.match(engine.analyze({...base,newsBlocked:undefined}).reason,/not verified/);
+assert.match(engine.analyze({...base,newsBlocked:true}).reason,/protection/);
+assert.match(engine.analyze({...base,spreadPoints:Infinity}).reason,/spread and point/);
+assert.match(engine.analyze({...base,spreadPoints:100}).reason,/Spread exceeds/);
+assert.match(engine.analyze(base,{riskPercent:0.6}).reason,/Risk or target/);
+assert.equal(engine.version,"GLP-1.0.0");
+console.log("GLP V1 safety and input tests passed.");
