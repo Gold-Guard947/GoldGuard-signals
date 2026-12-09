@@ -7,7 +7,6 @@
  * returned provenance, error text, or logs. Hashes prove internal consistency,
  * not provider authenticity or completeness.
  */
-const crypto=require("node:crypto");
 const {normalize}=require("./trading-economics-pit-adapter.js");
 const {sha256}=require("./historical-news-import-audit.js");
 function fail(reason){return {valid:false,reason,mode:"HISTORICAL RESEARCH ONLY"};}
@@ -28,14 +27,16 @@ async function fetchPIT(options){
  const key=typeof options.apiKey==="string"?options.apiKey.trim():"";
  if(!key)return fail("Trading Economics API key is missing; provide it through a protected runtime secret.");
  if(typeof options.fetchImpl!=="function")return fail("An injected fetch implementation is required.");
+ const clock=options.now===undefined?new Date():options.now;
+ if(!(clock instanceof Date)||!Number.isFinite(clock.getTime()))return fail("PIT retrieval clock must be a valid Date object.");
  let url;try{url=buildUrl(options);}catch(e){return fail(e.message);}
- let response;try{response=await options.fetchImpl(url,{method:"GET",headers:{Authorization:key,Accept:"application/json"} });}
+ let response;try{response=await options.fetchImpl(url,{method:"GET",headers:{Authorization:key,Accept:"application/json"}});}
  catch(_){return fail("PIT request failed at the transport layer; sensitive request details were suppressed.");}
  if(!response||response.ok!==true)return fail("PIT provider returned a non-success HTTP response; response body and credentials are intentionally not echoed.");
  let rawText;try{rawText=await response.text();}catch(_){return fail("PIT provider response body could not be read.");}
  let events;try{events=JSON.parse(rawText);}catch(_){return fail("PIT provider response was not valid JSON.");}
  if(!Array.isArray(events))return fail("PIT provider response must be a JSON event array.");
- const retrievedAt=(options.now instanceof Date?options.now:new Date()).toISOString();
+ const retrievedAt=clock.toISOString();
  const datasetId=String(options.datasetId||"").trim();
  if(!datasetId)return fail("A stable datasetId is required for an auditable import.");
  const normalized=normalize({providerTimestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",datasetId,sourceUrl:url,retrievedAt,events});
