@@ -158,7 +158,7 @@
 
     }
 
-    if (typeof data.newsBlocked !== "boolean") {
+    if (data.strategy !== "GLP" && typeof data.newsBlocked !== "boolean") {
 
       return wait("News status not verified");
 
