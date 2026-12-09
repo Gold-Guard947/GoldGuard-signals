@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Validate replay test syntax
+        run: node --check test-dukascopy-glp-replay-fail-closed.js
       - name: Download Dukascopy XAUUSD Bid and Ask candles
         shell: bash
         run: |
