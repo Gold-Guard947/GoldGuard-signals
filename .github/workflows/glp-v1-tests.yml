@@ -7,6 +7,9 @@ on:
       - "test-goldguard-glp-v1.js"
       - "glp-historical-adapter.js"
       - "test-glp-historical-adapter.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+      - "test-glp-historical-integration.js"
       - ".github/workflows/glp-v1-tests.yml"
   pull_request:
     branches: [main]
@@ -15,6 +18,9 @@ on:
       - "test-goldguard-glp-v1.js"
       - "glp-historical-adapter.js"
       - "test-glp-historical-adapter.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+      - "test-glp-historical-integration.js"
       - ".github/workflows/glp-v1-tests.yml"
 permissions:
   contents: read
@@ -28,3 +34,4 @@ jobs:
           node-version: 24
       - run: node test-goldguard-glp-v1.js
       - run: node test-glp-historical-adapter.js
+      - run: node test-glp-historical-integration.js
