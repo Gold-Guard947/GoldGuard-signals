@@ -1,0 +1,27 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {ENDPOINT,fetchCatalogue}=require("./trading-economics-catalogue-client.js");
+const {sha256}=require("./historical-news-import-audit.js");
+assert.equal(ENDPOINT,"https://api.tradingeconomics.com/indicators?calendar=1&country=united%20states");
+(async()=>{
+ const raw=JSON.stringify([{Category:"Non Farm Payrolls",CategoryGroup:"Labour Market"}]);
+ let seen;
+ const missing=await fetchCatalogue({fetchImpl:async()=>({ok:true,text:async()=>raw})});
+ assert.equal(missing.valid,false);
+ const good=await fetchCatalogue({apiKey:"SECRET_TEST",now:new Date("2026-12-09T00:00:00Z"),fetchImpl:async(url,opts)=>{seen={url,opts};return {ok:true,text:async()=>raw};}});
+ assert.equal(good.valid,true,good.reason);
+ assert.equal(seen.url,ENDPOINT);
+ assert.equal(seen.opts.headers.Authorization,"SECRET_TEST");
+ assert.equal(seen.url.includes("SECRET_TEST"),false);
+ assert.equal(JSON.stringify(good).includes("SECRET_TEST"),false);
+ assert.equal(good.rowCount,1);
+ assert.equal(good.catalogueSha256,sha256(raw));
+ assert.equal(good.rawCatalogueJson,raw);
+ const bad=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:false})});
+ assert.equal(bad.valid,false);
+ const malformed=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:true,text:async()=>"{}"})});
+ assert.equal(malformed.valid,false);
+ const badRow=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify([{Category:"",CategoryGroup:"x"}])})});
+ assert.equal(badRow.valid,false);
+ console.log("Trading Economics catalogue client tests passed: documented US calendar endpoint, Authorization secret handling, raw response/hash preservation, shape validation and fail-closed errors.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
