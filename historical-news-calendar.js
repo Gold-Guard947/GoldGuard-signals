@@ -1,4 +1,4 @@
-/* GoldGuard Historical News Calendar Adapter V1.1
+/* GoldGuard Historical News Calendar Adapter V1.2
  * Converts an audited, imported historical event dataset into the timestamp
  * lookup contract required by the GLP backtest. This module does not fetch,
  * authenticate, or certify third-party calendar data.
@@ -10,7 +10,7 @@ if(typeof module==="object"&&module.exports)module.exports=api;
 if(root)root.GoldGuardHistoricalNewsCalendar=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="1.1";
+const VERSION="1.2";
 const IMPACTS=["HIGH","MEDIUM","LOW"];
 function fail(reason){return {valid:false,reason,version:VERSION,mode:"HISTORICAL RESEARCH ONLY"};}
 function parseUtc(value){
@@ -23,15 +23,18 @@ function create(config){
  const p=config.provenance;
  if(!p||typeof p.provider!=="string"||!p.provider.trim()||typeof p.datasetId!=="string"||!p.datasetId.trim()||typeof p.sourceUrl!=="string"||!/^https:\/\//.test(p.sourceUrl)||typeof p.retrievedAt!=="string"||parseUtc(p.retrievedAt)===null)return fail("Auditable provenance requires provider, datasetId, HTTPS sourceUrl and UTC retrievedAt.");
  if(config.coverageStatus!=="COMPLETE")return fail("Historical calendar coverage is not declared COMPLETE; signals must WAIT.");
+ const audit=config.auditReport;
+ if(!audit||audit.valid!==true||typeof audit.auditId!=="string"||!/^[a-f0-9]{64}$/.test(audit.auditId))return fail("A successful historical import audit report is required; a boolean coverage flag is insufficient.");
+ if(audit.provider!==p.provider||audit.datasetId!==p.datasetId||audit.sourceUrl!==p.sourceUrl||audit.retrievedAt!==p.retrievedAt||audit.coverageStart!==config.coverageStart||audit.coverageEnd!==config.coverageEnd||!Array.isArray(audit.events))return fail("Import audit report does not match calendar provenance or coverage.");
  const start=parseUtc(config.coverageStart),end=parseUtc(config.coverageEnd);
  if(start===null||end===null||end<=start)return fail("Valid UTC coverageStart and coverageEnd are required.");
  const before=config.minutesBefore===undefined?30:config.minutesBefore;
  const after=config.minutesAfter===undefined?30:config.minutesAfter;
  if(!Number.isInteger(before)||before<0||before>240||!Number.isInteger(after)||after<0||after>360)return fail("News blackout windows must be whole minutes within supported limits.");
- if(!Array.isArray(config.events))return fail("Historical calendar events array is required.");
+ const importedEvents=audit.events;
  const events=[];let previous=-Infinity;const seen=new Set();
- for(let i=0;i<config.events.length;i++){
-  const e=config.events[i],ts=e&&parseUtc(e.timestamp);
+ for(let i=0;i<importedEvents.length;i++){
+  const e=importedEvents[i],ts=e&&parseUtc(e.timestamp);
   if(!e||ts===null)return fail("Invalid UTC event timestamp at index "+i+".");
   if(ts<start||ts>=end)return fail("Event falls outside declared dataset coverage at index "+i+".");
   if(ts<previous)return fail("Events must be sorted chronologically.");
@@ -43,7 +46,6 @@ function create(config){
   events.push(Object.freeze({timestamp:e.timestamp,timestampMs:ts,currency:e.currency,impact:e.impact,name:e.name.trim()}));
   previous=ts;seen.add(key);
  }
- if(config.eventsCoverageVerified!==true)return fail("Dataset event coverage has not been explicitly verified by the importer.");
  const relevant=events.filter(e=>e.currency==="USD"&&e.impact==="HIGH");
  function statusAt(timestamp){
   const earliestSafeDecision=start+before*60000;
