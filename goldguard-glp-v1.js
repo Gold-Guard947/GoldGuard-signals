@@ -9,7 +9,7 @@ const finite=Number.isFinite;
 function wait(reason,extra){return Object.assign({status:"WAIT",strategy:"GLP",version:VERSION,reason,entry:null,stopLoss:null,takeProfit:null,riskPercent:0,execution:"MANUAL DEMO ONLY",researchOnly:true},extra||{});}
 function valid(a,n){return Array.isArray(a)&&a.length>=n&&a.every(c=>c&&[c.open,c.high,c.low,c.close].every(finite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&c.high>=c.low);}
 function ema(a,n){const k=2/(n+1);let v=a[0].close;for(let i=1;i<a.length;i++)v=a[i].close*k+v*(1-k);return v;}
-function atr(a,n){if(a.length<n+1)return NaN;const tr=[];for(let i=1;i<a.length;i++){const p=a[i-1].close,c=a[i];tr.push(Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)));}return tr.slice(-n).reduce((s,x)=>s+x,0)/n;}
+function atr(a,n){if(a.length<n+1)return NaN;const tr=[];for(let i=1;i<a.length;i++){const p=a[i-1].close,c=a[i];tr.push(Math.max(c.high-c.low,Math.abs(c.high-p),Math.abs(c.low-p)));}return tr.slice(-n).reduce((s,x)=>s+x,0)/n;}
 function analyze(data,options){
 const cfg=Object.assign({},DEFAULTS,options||{});
 if(!data||!valid(data.h1,51)||!valid(data.m15,16)||!valid(data.m5,20))return wait("Missing, invalid, or insufficient H1/M15/M5 candles.");
