@@ -12,6 +12,8 @@ on:
       - "test-glp-historical-integration.js"
       - "test-glp-backtest-replay-safety.js"
       - "test-glp-backtest-positive-path.js"
+      - "historical-news-calendar.js"
+      - "test-historical-news-calendar.js"
       - "execution-cost.js"
       - "data-adapter.js"
       - ".github/workflows/glp-v1-tests.yml"
@@ -45,3 +47,4 @@ jobs:
       - run: node test-glp-historical-integration.js
       - run: node test-glp-backtest-replay-safety.js
       - run: node test-glp-backtest-positive-path.js
+      - run: node test-historical-news-calendar.js
