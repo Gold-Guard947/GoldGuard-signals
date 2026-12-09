@@ -1,0 +1,17 @@
+"use strict";
+const assert=require("node:assert/strict");
+global.window=global;
+require("./data-adapter.js");
+require("./goldguard-glp-v1.js");
+const adapter=require("./glp-historical-adapter.js");
+const candles=n=>Array.from({length:n},(_,i)=>({Timestamp:new Date(Date.UTC(2026,0,1,i)).toISOString().replace("T"," ").slice(0,19).replace(/-/g,".").replace(/\.(\d\d) (\d\d):/, ".$1 $2:"),Open:100,High:101,Low:99,Close:100.5,SpreadPrice:0.2}));
+const input={symbol:"XAUUSD",closedCandles:true,h1:candles(51),m15:candles(16),m5:candles(20)};
+const cfg={maxSpreadPrice:0.5,newsStatus:{verified:true,coverage:"complete",blocked:false,source:"TEST FIXTURE ONLY"}};
+assert.equal(adapter.analyze({...input,closedCandles:false},cfg).status,"WAIT");
+assert.match(adapter.analyze(input,{...cfg,newsStatus:undefined}).reason,/closed|news/i);
+assert.match(adapter.analyze({...input,m5:candles(20).map((c,i)=>i===19?{...c,SpreadPrice:null}:c)},cfg).reason,/raw spread/);
+assert.match(adapter.analyze(input,{newsStatus:cfg.newsStatus}).reason,/explicit positive spread-price limit/);
+const blocked=adapter.analyze(input,{...cfg,newsStatus:{...cfg.newsStatus,blocked:true}});
+assert.equal(blocked.status,"WAIT");
+assert.match(blocked.reason,/protection/);
+console.log("GLP Dukascopy adapter contract tests passed.");
