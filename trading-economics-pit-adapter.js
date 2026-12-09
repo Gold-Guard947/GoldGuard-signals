@@ -1,16 +1,27 @@
 "use strict";
 
 /*
- * Trading Economics PIT response normalizer V1.0.
- * No network calls and no credentials. The PIT endpoint's Date field is
- * timezone-naive in the sample; the calendar schema describes Date as UTC.
- * The caller must explicitly acknowledge that provider-documented contract.
+ * Trading Economics PIT response normalizer V1.1.
+ * No network calls and no credentials. The PIT response example uses a
+ * timezone-naive Date string; the provider's calendar schema documents Date
+ * as UTC. Caller must explicitly acknowledge that documented UTC contract.
+ * This normalizer validates shape and endpoint identity only; it cannot
+ * authenticate a response or prove query-inventory completeness.
  */
 function fail(reason){return {valid:false,reason,mode:"HISTORICAL RESEARCH ONLY"};}
+function validPITSourceUrl(value){
+ if(typeof value!=="string")return false;
+ try{
+  const u=new URL(value);
+  if(u.protocol!=="https:"||u.hostname!=="api.tradingeconomics.com"||u.username||u.password||u.search||u.hash)return false;
+  const p=u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  return p.length===7&&p[0]==="calendar"&&p[1]==="country"&&p[2].toLowerCase()==="united states"&&p[3]==="indicator"&&p[4].trim().length>0&&/^\d{4}-\d{2}-\d{2}$/.test(p[5])&&/^\d{4}-\d{2}-\d{2}$/.test(p[6]);
+ }catch(_){return false;}
+}
 function normalize(input){
  if(!input||typeof input!=="object")return fail("Normalizer input is required.");
  if(input.providerTimestampContract!=="UTC_PER_TRADING_ECONOMICS_SCHEMA")return fail("Caller must explicitly acknowledge Trading Economics calendar schema Date=UTC; no implicit timezone inference is allowed.");
- if(typeof input.datasetId!=="string"||!input.datasetId.trim()||typeof input.sourceUrl!=="string"||!/^https:\/\//.test(input.sourceUrl)||typeof input.retrievedAt!=="string"||!/^\d{4}-\d{2}-\d{2}T.*Z$/.test(input.retrievedAt))return fail("Dataset ID, HTTPS source URL and UTC retrieval timestamp are required.");
+ if(typeof input.datasetId!=="string"||!input.datasetId.trim()||!validPITSourceUrl(input.sourceUrl)||typeof input.retrievedAt!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*Z$/.test(input.retrievedAt)||!Number.isFinite(Date.parse(input.retrievedAt)))return fail("Dataset ID, credential-free official US PIT HTTPS endpoint URL and UTC retrieval timestamp are required.");
  if(!Array.isArray(input.events))return fail("PIT response must be a JSON event array.");
  const out=[],ids=new Set();
  for(let i=0;i<input.events.length;i++){
@@ -30,6 +41,6 @@ function normalize(input){
   ids.add(id);
   if(e.Importance===3)out.push({eventId:id,timestamp:new Date(ms).toISOString(),currency:"USD",impact:"HIGH",name});
  }
- return {valid:true,provider:"Trading Economics",datasetId:input.datasetId,sourceUrl:input.sourceUrl,retrievedAt:input.retrievedAt,timestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",rawEventCount:input.events.length,highImpactUsdEvents:out,limitations:["The PIT API timestamp contract and endpoint entitlement must be confirmed for the user's account before real use.","This adapter normalizes one supplied indicator query; it does not prove the expected indicator inventory is exhaustive.","DateSpan values other than 0 are rejected because estimated release times are unsafe for precise blackout boundaries."]};
+ return {valid:true,provider:"Trading Economics",datasetId:input.datasetId,sourceUrl:input.sourceUrl,retrievedAt:input.retrievedAt,timestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",rawEventCount:input.events.length,highImpactUsdEvents:out,limitations:["The PIT API timestamp contract and endpoint entitlement must be confirmed for the user's account before real use.","The source URL is structurally checked and must be credential-free; this does not authenticate the response.","This adapter normalizes one supplied indicator query; it does not prove the expected indicator inventory is exhaustive.","DateSpan values other than 0 are rejected because estimated release times are unsafe for precise blackout boundaries."]};
 }
 module.exports={normalize};
