@@ -40,6 +40,10 @@
     const calendar=opts.calendar;
     if(!calendar||calendar.valid!==true||typeof calendar.statusAt!=="function") fail("A validated historical news calendar is required for GLP replay");
     if(!opts.executionCosts||typeof opts.executionCosts!=="object") fail("Explicit executionCosts are required for GLP replay");
+    const riskPercent=opts.riskPercent===undefined?0.25:opts.riskPercent;
+    const rewardRiskRatio=opts.rewardRiskRatio===undefined?1.5:opts.rewardRiskRatio;
+    if(!Number.isFinite(riskPercent)||riskPercent<=0||riskPercent>0.5) fail("riskPercent must be positive and no greater than 0.5");
+    if(![1,1.5,2].includes(rewardRiskRatio)) fail("rewardRiskRatio must be 1, 1.5 or 2");
     const d=converted.data;
     for(const tf of ["h1","m15","m5"]){
       if(!Array.isArray(d[tf])||d[tf].length===0) fail("Dukascopy "+tf.toUpperCase()+" candles are required");
@@ -50,11 +54,11 @@
       h1:d.h1,m15:d.m15,m5:d.m5,
       newsStatusAt,
       executionCosts:opts.executionCosts,
-      riskPercent:opts.riskPercent===undefined?0.25:opts.riskPercent,
-      rewardRiskRatio:opts.rewardRiskRatio===undefined?1.5:opts.rewardRiskRatio,
+      riskPercent,
+      rewardRiskRatio,
       glpConfig:Object.assign({},opts.glpConfig||{}),
       researchOnly:true,
-      dataProvenance:Object.freeze({provider:"Dukascopy",newsProvider:calendar.provider||"AUDITED HISTORICAL CALENDAR",newsDatasetId:calendar.datasetId||null})
+      dataProvenance:Object.freeze({provider:"Dukascopy",newsProvider:calendar.provenance.provider,newsDatasetId:calendar.provenance.datasetId,newsSourceUrl:calendar.provenance.sourceUrl,newsAuditId:calendar.auditId||null})
     });
   }
   function build(data,options){
