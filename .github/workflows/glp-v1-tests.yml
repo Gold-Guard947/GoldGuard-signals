@@ -17,6 +17,8 @@ on:
       - "historical-news-import-audit.js"
       - "historical-news-batch-audit.js"
       - "usd-macro-event-inventory.js"
+      - "trading-economics-indicator-mapping-audit.js"
+      - "test-trading-economics-indicator-mapping-audit.js"
       - "test-usd-macro-event-inventory.js"
       - "trading-economics-pit-client.js"
       - "test-trading-economics-pit-client.js"
@@ -70,6 +72,7 @@ jobs:
       - run: node test-historical-news-import-audit.js
       - run: node test-historical-news-batch-audit.js
       - run: node test-usd-macro-event-inventory.js
+      - run: node test-trading-economics-indicator-mapping-audit.js
       - run: node test-trading-economics-pit-adapter.js
       - run: node test-trading-economics-pit-client.js
       - run: node test-dukascopy-historical-bridge.js
