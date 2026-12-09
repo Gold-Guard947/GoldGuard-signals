@@ -1,4 +1,4 @@
-/* GoldGuard Historical News Calendar Adapter V1.0
+/* GoldGuard Historical News Calendar Adapter V1.1
  * Converts an audited, imported historical event dataset into the timestamp
  * lookup contract required by the GLP backtest. This module does not fetch,
  * authenticate, or certify third-party calendar data.
@@ -10,7 +10,7 @@ if(typeof module==="object"&&module.exports)module.exports=api;
 if(root)root.GoldGuardHistoricalNewsCalendar=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="1.0";
+const VERSION="1.1";
 const IMPACTS=["HIGH","MEDIUM","LOW"];
 function fail(reason){return {valid:false,reason,version:VERSION,mode:"HISTORICAL RESEARCH ONLY"};}
 function parseUtc(value){
@@ -46,7 +46,9 @@ function create(config){
  if(config.eventsCoverageVerified!==true)return fail("Dataset event coverage has not been explicitly verified by the importer.");
  const relevant=events.filter(e=>e.currency==="USD"&&e.impact==="HIGH");
  function statusAt(timestamp){
-  if(!Number.isFinite(timestamp)||timestamp<start||timestamp>=end)return {verified:false,coverage:"incomplete",blocked:false,source:p.provider,datasetId:p.datasetId,reason:"Decision timestamp is outside verified calendar coverage."};
+  const earliestSafeDecision=start+before*60000;
+  const latestSafeDecision=end-after*60000;
+  if(!Number.isFinite(timestamp)||timestamp<earliestSafeDecision||timestamp>=latestSafeDecision)return {verified:false,coverage:"incomplete",blocked:false,source:p.provider,datasetId:p.datasetId,reason:"Decision timestamp is too close to a calendar coverage boundary to verify the full news blackout window."};
   const matches=relevant.filter(e=>timestamp>=e.timestampMs-before*60000&&timestamp<=e.timestampMs+after*60000);
   return {verified:true,coverage:"complete",blocked:matches.length>0,source:p.provider,datasetId:p.datasetId,coverageStart:config.coverageStart,coverageEnd:config.coverageEnd,blackout:{minutesBefore:before,minutesAfter:after},events:matches.map(e=>({timestamp:e.timestamp,currency:e.currency,impact:e.impact,name:e.name}))};
  }
