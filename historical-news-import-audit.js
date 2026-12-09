@@ -27,7 +27,7 @@ function audit(input){
  }
  if(!Array.isArray(m.pages)||m.pages.length===0||!Array.isArray(input.pages)||input.pages.length!==m.pages.length)return fail("Every manifest page must have a matching raw page.");
  const events=[],seenIds=new Set();
- let expectedCursor=null;
+ let expectedCursor=null,lastPageHasMore=null;
  for(let i=0;i<m.pages.length;i++){
   const spec=m.pages[i],provided=input.pages[i];
   if(!spec||!provided||spec.pageIndex!==i||provided.pageIndex!==i)return fail("Pages must be contiguous and ordered from index zero.");
@@ -37,6 +37,7 @@ function audit(input){
   if(!page||page.pageIndex!==i||!Array.isArray(page.events)||page.events.length!==spec.eventCount)return fail("Raw page index or event count mismatch at page "+i+".");
   if((page.requestCursor??null)!==expectedCursor)return fail("Pagination cursor chain mismatch at page "+i+".");
   if(typeof page.hasMore!=="boolean")return fail("Pagination hasMore flag is required at page "+i+".");
+  lastPageHasMore=page.hasMore;
   if(page.hasMore){
    if(typeof page.nextCursor!=="string"||!page.nextCursor.trim())return fail("A page marked hasMore must provide nextCursor.");
    expectedCursor=page.nextCursor;
@@ -53,7 +54,7 @@ function audit(input){
    seenIds.add(e.eventId);events.push({eventId:e.eventId,timestamp:e.timestamp,currency:e.currency,impact:e.impact,name:e.name.trim()});
   }
  }
- if(m.pages[m.pages.length-1].hasMore!==false)return fail("Pagination is incomplete: final page still advertises more data.");
+ if(lastPageHasMore!==false)return fail("Pagination is incomplete: final page still advertises more data.");
  if(expectedCursor!==null)return fail("Pagination cursor remains unresolved.");
  events.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)||a.eventId.localeCompare(b.eventId));
  const pageHashes=m.pages.map(p=>p.sha256);
