@@ -7,7 +7,7 @@ const inv=getInventory();
 const catalogue=inv.items.map(x=>({Category:x.providerIndicator,CategoryGroup:x.category}));
 const pit=inv.items.map((x,i)=>({CalendarId:String(1000+i),Date:"2026-06-01T13:30:00",Country:"United States",Category:x.providerIndicator,Event:x.providerIndicator,Importance:3,DateSpan:"0"}));
 const rawCatalogueJson=JSON.stringify(catalogue),rawPitSampleJson=JSON.stringify(pit);
-const input={inventoryId:INVENTORY_ID,inventoryVersion:INVENTORY_VERSION,catalogueEndpoint:"https://api.tradingeconomics.com/indicators",retrievedAt:"2026-12-09T00:00:00Z",rawCatalogueJson,rawPitSampleJson,catalogueSha256:sha256(rawCatalogueJson),pitSampleSha256:sha256(rawPitSampleJson)};
+const input={inventoryId:INVENTORY_ID,inventoryVersion:INVENTORY_VERSION,catalogueEndpoint:"https://api.tradingeconomics.com/indicators?calendar=1&country=united%20states",retrievedAt:"2026-12-09T00:00:00Z",rawCatalogueJson,rawPitSampleJson,catalogueSha256:sha256(rawCatalogueJson),pitSampleSha256:sha256(rawPitSampleJson)};
 const good=auditMappings(input);
 assert.equal(good.valid,true,good.reason);
 assert.equal(good.mappedCount,15);
