@@ -1,9 +1,10 @@
 "use strict";
 const assert=require("node:assert/strict");
 const engine=require("./goldguard-glp-v1.js");
-const base={h1:[],m15:[],m5:[],closedCandles:true,newsBlocked:false,spreadPoints:20,pointSize:0.01};
+const candles=n=>Array.from({length:n},(_,i)=>({open:100+i*0.01,high:101+i*0.01,low:99+i*0.01,close:100.5+i*0.01}));
+const base={h1:candles(51),m15:candles(16),m5:candles(20),closedCandles:true,newsBlocked:false,spreadPoints:20,pointSize:0.01};
 assert.equal(engine.analyze(null).status,"WAIT");
-assert.equal(engine.analyze(base).status,"WAIT");
+assert.match(engine.analyze({...base,h1:[]}).reason,/Missing, invalid/);
 assert.match(engine.analyze({...base,closedCandles:false}).reason,/Closed-candle/);
 assert.match(engine.analyze({...base,newsBlocked:undefined}).reason,/not verified/);
 assert.match(engine.analyze({...base,newsBlocked:true}).reason,/protection/);
