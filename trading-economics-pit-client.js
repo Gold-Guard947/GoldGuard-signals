@@ -50,9 +50,10 @@ async function fetchPIT(options){
   manifest:{provider:"Trading Economics",datasetId,sourceUrl:url,retrievedAt,coverageStart,coverageEnd:endExclusive,requestRanges:[{start:coverageStart,end:endExclusive}],pages:[{pageIndex:0,sha256:sha256(pageText),eventCount:auditEvents.length}]},
   pages:[{pageIndex:0,rawText:pageText}],
   rawResponseSha256:sha256(rawText),
+  rawResponseText:rawText,
   rawEventCount:events.length,
   normalizedHighImpactUsdCount:auditEvents.length,
-  limitations:["This bundle covers one indicator query only; no claim of exhaustive US high-impact event coverage.","The PIT source response is retained only as a hash in this return value; preserve the raw response securely if retention is permitted.","The synthetic one-page wrapper records that this endpoint response had no pagination cursor; it is not evidence of provider-side completeness.","Provider account entitlement, terms, PIT availability and timestamp contract require independent confirmation."]
+  limitations:["This bundle covers one indicator query only; no claim of exhaustive US high-impact event coverage.","The exact raw PIT response is included in this in-memory bundle for independent audit; store it only in access-controlled storage if provider terms permit.","The endpoint response is represented as one transport page because this client issues one HTTP request; this does not establish provider-side pagination or exhaustive query coverage.","Provider account entitlement, terms, PIT availability and timestamp contract require independent confirmation."]
  };
  return {valid:true,provider:"Trading Economics",request:bundle.query,sourceUrl:url,retrievedAt,normalized,importBundle:bundle};
 }
