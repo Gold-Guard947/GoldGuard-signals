@@ -18,6 +18,7 @@ on:
       - "test-historical-news-import-audit.js"
       - "dukascopy-historical-bridge.js"
       - "test-dukascopy-historical-bridge.js"
+      - "test-dukascopy-glp-replay-fail-closed.js"
       - "dukascopy-historical-bridge.js"
       - "test-dukascopy-historical-bridge.js"
       - "execution-cost.js"
@@ -60,3 +61,4 @@ jobs:
       - run: node test-historical-news-calendar.js
       - run: node test-historical-news-import-audit.js
       - run: node test-dukascopy-historical-bridge.js
+      - run: node --check test-dukascopy-glp-replay-fail-closed.js
