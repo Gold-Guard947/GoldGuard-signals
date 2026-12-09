@@ -239,6 +239,12 @@
     const rewardRiskRatio = data && data.rewardRiskRatio !== undefined
       ? Number(data.rewardRiskRatio)
       : DEFAULT_REWARD_RISK_RATIO;
+    const riskPercent = data && data.riskPercent !== undefined
+      ? Number(data.riskPercent)
+      : RISK_PERCENT;
+    if (!Number.isFinite(riskPercent) || riskPercent <= 0 || riskPercent > RISK_PERCENT) {
+      return invalid("Risk percent must be positive and no greater than 0.5");
+    }
     if (![1, 1.5, 2].includes(rewardRiskRatio)) {
       return invalid("Reward-to-risk ratio must be 1, 1.5 or 2");
     }
@@ -421,7 +427,7 @@
         : (trade.entry - exitPrice) / riskDistance;
 
       const recordedRMultiple = Number(rMultiple.toFixed(4));
-      const profitPercent = recordedRMultiple * RISK_PERCENT;
+      const profitPercent = recordedRMultiple * riskPercent;
 
       // This equity model includes price-based spread
       // and slippage through the executable fill prices.
@@ -748,7 +754,9 @@
         newsBlocked: data.newsBlocked,
         strategy: data.strategy || "BASELINE",
         newsStatus: data.strategy === "GLP" ? decisionNewsStatus : data.newsStatus,
-        glpConfig: data.glpConfig,
+        glpConfig: data.strategy === "GLP"
+          ? Object.assign({}, data.glpConfig || {}, { targetR: rewardRiskRatio, riskPercent: riskPercent })
+          : data.glpConfig,
         closedCandles: true
 
       });
@@ -860,7 +868,7 @@
 
       symbol: data.symbol || "XAUUSD",
 
-      riskPercent: RISK_PERCENT,
+      riskPercent: riskPercent,
 
       rewardRiskRatio: "1:" + rewardRiskRatio,
 
@@ -928,7 +936,7 @@
       returnBasis: "RISK_NORMALIZED_FIXED_PERCENT_PER_TRADE",
 
       riskModel: {
-        riskPercentPerTrade: RISK_PERCENT,
+        riskPercentPerTrade: riskPercent,
         compounding: true,
         lotSizeUsedForCommissionOnly: true,
         monetaryPnlFromLotSize: false
