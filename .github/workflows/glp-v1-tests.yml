@@ -4,13 +4,17 @@ on:
     branches: [glp-v1-research]
     paths:
       - "goldguard-glp-v1.js"
-      - "test-goldguard-glp-v1.js"\n      - "glp-historical-adapter.js"\n      - "test-glp-historical-adapter.js"
+      - "test-goldguard-glp-v1.js"
+      - "glp-historical-adapter.js"
+      - "test-glp-historical-adapter.js"
       - ".github/workflows/glp-v1-tests.yml"
   pull_request:
     branches: [main]
     paths:
       - "goldguard-glp-v1.js"
       - "test-goldguard-glp-v1.js"
+      - "glp-historical-adapter.js"
+      - "test-glp-historical-adapter.js"
       - ".github/workflows/glp-v1-tests.yml"
 permissions:
   contents: read
@@ -22,4 +26,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node test-goldguard-glp-v1.js\n      - run: node test-glp-historical-adapter.js
+      - run: node test-goldguard-glp-v1.js
+      - run: node test-glp-historical-adapter.js
