@@ -19,6 +19,8 @@ assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2
  assert.equal(JSON.stringify(good).includes("DO_NOT_LEAK"),false);
  assert.equal(good.normalized.rawEventCount,1);
  assert.equal(good.importBundle.normalizedHighImpactUsdCount,1);
+ assert.equal(good.importBundle.rawResponseText,raw);
+ assert.equal(good.importBundle.rawResponseSha256,require("./historical-news-import-audit.js").sha256(raw));
  const audited=audit({manifest:good.importBundle.manifest,pages:good.importBundle.pages});
  assert.equal(audited.valid,true,audited.reason);
  assert.equal(audited.eventCount,1);
