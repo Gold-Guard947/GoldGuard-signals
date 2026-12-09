@@ -26,3 +26,5 @@ assert.match(auditBatch({manifest,queryResults:[queryResults[0],badChild]}).reas
 const duplicateEvent=result("united states","Federal Funds Rate","te-cpi","2026-11-06T19:00:00Z");
 assert.match(auditBatch({manifest,queryResults:[queryResults[0],duplicateEvent]}).reason,/Duplicate provider eventId across queries/);
 console.log("Historical news batch audit tests passed: expected query inventory, missing/duplicate/unexpected query detection, child-page integrity and cross-query event ID uniqueness.");
+
+// CI trigger: multi-query audit contract test suite.
