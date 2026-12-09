@@ -54,7 +54,7 @@ function create(config){
   const matches=relevant.filter(e=>timestamp>=e.timestampMs-before*60000&&timestamp<=e.timestampMs+after*60000);
   return {verified:true,coverage:"complete",blocked:matches.length>0,source:p.provider,datasetId:p.datasetId,coverageStart:config.coverageStart,coverageEnd:config.coverageEnd,blackout:{minutesBefore:before,minutesAfter:after},events:matches.map(e=>({timestamp:e.timestamp,currency:e.currency,impact:e.impact,name:e.name}))};
  }
- return Object.freeze({valid:true,version:VERSION,mode:"HISTORICAL RESEARCH ONLY",coverageStart:config.coverageStart,coverageEnd:config.coverageEnd,eventCount:events.length,relevantUsdHighImpactCount:relevant.length,provenance:Object.freeze({...p}),statusAt});
+ return Object.freeze({valid:true,version:VERSION,mode:"HISTORICAL RESEARCH ONLY",coverageStart:config.coverageStart,coverageEnd:config.coverageEnd,eventCount:events.length,relevantUsdHighImpactCount:relevant.length,auditId:audit.auditId,provenance:Object.freeze({...p}),statusAt});
 }
 return Object.freeze({version:VERSION,create});
 });
