@@ -1,0 +1,25 @@
+name: GoldGuard GLP V1 Research Tests
+on:
+  push:
+    branches: [glp-v1-research]
+    paths:
+      - "goldguard-glp-v1.js"
+      - "test-goldguard-glp-v1.js"
+      - ".github/workflows/glp-v1-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "goldguard-glp-v1.js"
+      - "test-goldguard-glp-v1.js"
+      - ".github/workflows/glp-v1-tests.yml"
+permissions:
+  contents: read
+jobs:
+  glp-safety-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node test-goldguard-glp-v1.js
