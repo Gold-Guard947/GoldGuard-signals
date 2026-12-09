@@ -1,0 +1,65 @@
+name: GoldGuard GLP Real Dukascopy Fail-Closed Replay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [glp-v1-research]
+    paths:
+      - "test-dukascopy-glp-replay-fail-closed.js"
+      - "dukascopy-historical-bridge.js"
+      - ".github/workflows/dukascopy-glp-fail-closed.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  real-market-data-fail-closed:
+    name: XAUUSD real historical data — GLP news fail-closed proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      FROM_DATE: "2026-10-19"
+      TO_DATE: "2026-10-31"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download Dukascopy XAUUSD Bid and Ask candles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-glp
+          for timeframe in m5 m15 h1; do
+            for side in bid ask; do
+              npx --yes dukascopy-node@1.52.0 \
+                -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" \
+                -t "${timeframe}" -p "${side}" -f csv \
+                -dir ./dukascopy-glp -fn "xauusd-${timeframe}-${side}" -v
+            done
+          done
+      - name: Download synchronized XAUUSD tick quotes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 \
+            -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" \
+            -t tick -f csv -dir ./dukascopy-glp -fn xauusd-m5-ticks -v
+      - name: Run real Dukascopy data through GLP with missing news forced to WAIT
+        run: node test-dukascopy-glp-replay-fail-closed.js dukascopy-glp
+      - name: Publish fail-closed research report
+        if: always()
+        run: |
+          if [ -f dukascopy-glp/glp-fail-closed-replay-report.json ]; then
+            cat dukascopy-glp/glp-fail-closed-replay-report.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report produced; inspect the failed data/replay step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload raw market data and GLP replay report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-glp-dukascopy-fail-closed-2026-10-19
+          path: dukascopy-glp/
+          if-no-files-found: warn
+          retention-days: 14
