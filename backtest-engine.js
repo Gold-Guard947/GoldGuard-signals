@@ -257,7 +257,11 @@
       return invalid("Historical data missing");
     }
 
-    if (typeof data.newsBlocked !== "boolean") {
+    if (data.strategy === "GLP") {
+      if (typeof data.newsStatusAt !== "function") {
+        return invalid("GLP requires a time-indexed verified historical news provider");
+      }
+    } else if (typeof data.newsBlocked !== "boolean") {
       return invalid("News status must be verified");
     }
 
@@ -724,6 +728,15 @@
 
       statistics.signalsChecked++;
 
+      let decisionNewsStatus = null;
+      if (data.strategy === "GLP") {
+        try {
+          decisionNewsStatus = data.newsStatusAt(decisionTime);
+        } catch (error) {
+          decisionNewsStatus = null;
+        }
+      }
+
       const analysis = integration.analyze({
 
         symbol: data.symbol || "XAUUSD",
@@ -734,7 +747,7 @@
 
         newsBlocked: data.newsBlocked,
         strategy: data.strategy || "BASELINE",
-        newsStatus: data.newsStatus,
+        newsStatus: data.strategy === "GLP" ? decisionNewsStatus : data.newsStatus,
         glpConfig: data.glpConfig,
         closedCandles: true
 
@@ -967,7 +980,9 @@
 
         "Commission is reported separately and is not deducted from equity without monetary conversion inputs.",
 
-        "News block is constant for the entire test.",
+        data.strategy === "GLP"
+          ? "GLP historical news status is evaluated at each signal decision timestamp; missing or unverified coverage returns WAIT."
+          : "News block is constant for the entire test.",
 
         "One open trade maximum.",
 
