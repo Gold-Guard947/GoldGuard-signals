@@ -64,3 +64,21 @@ The zero-trade result is expected because no independently reviewed historical n
 Artifact: `goldguard-glp-dukascopy-fail-closed-2026-10-19` (ID 16304381195), containing raw candle/tick files and `glp-fail-closed-replay-report.json`. The artifact is retained by GitHub until 2026-12-23.
 
 The cost profile still uses placeholder slippage/commission settings and Dukascopy quotes are not Exness execution prices. A separate real-news, cost-verified, untouched holdout is still required before strategy performance can be assessed.
+
+
+## Trading Economics PIT adapter scaffold — 2026-12-09
+
+Official Trading Economics documentation confirms:
+- The point-in-time endpoint retrieves calendar events as originally published and is intended for backtesting without later revisions leaking into the dataset.
+- PIT requests are scoped by country, indicator and date range.
+- Calendar schema documents `Date` as UTC, `CalendarId` as the event ID, `DateSpan` 0 as known date/time and 1 as estimated, and `Importance` 3 as high.
+- Calendar tools document up to 1,000 events per request.
+
+References:
+- https://docs.tradingeconomics.com/economic_calendar/point-in-time/
+- https://docs.tradingeconomics.com/economic_calendar/schema/
+- https://docs.tradingeconomics.com/mcp/tools/calendar/
+
+A local `trading-economics-pit-adapter.js` normalizer has been added. It makes no network requests and stores no credentials. It requires an explicit caller acknowledgement of the provider's documented UTC schema, rejects estimated DateSpan events, validates CalendarId/country/importance, and emits high-importance United States events. This is a testable adapter scaffold, **not a connected provider integration**. The account's PIT entitlement, query inventory, historical depth, request limits and permitted research/redistribution use remain unverified.
+
+The adapter's tests are included in GLP CI. A previous CI run failed because its assertion still expected the earlier wording of the timezone guard; that assertion was corrected. Check the newest workflow run before treating the adapter test suite as passing.
