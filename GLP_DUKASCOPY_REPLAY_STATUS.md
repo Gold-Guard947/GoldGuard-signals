@@ -36,3 +36,31 @@ Run the manual workflow `GoldGuard GLP Real Dukascopy Fail-Closed Replay` from G
 Only after a genuine, authorized, independently reviewed historical economic-calendar export is available should a separate news-aware GLP holdout replay be run. The importer’s internal hashes and pagination checks are integrity checks, not independent proof of provider authenticity or completeness.
 
 No parameters are being tuned against the October data. No strategy is approved for live capital. Manual MT5/demo research only.
+
+
+## Real-data fail-closed workflow run #2 — completed 2026-12-09
+
+Run: https://github.com/Gold-Guard947/GoldGuard-signals/actions/runs/48341380122
+
+**Result: PASS — fail-closed plumbing only.** The first attempt failed because its test tried to mutate an intentionally frozen replay input. The harness was corrected to instrument a shallow wrapper instead; the separate GLP unit workflow #34 passed, and the full real-data workflow #2 then completed successfully.
+
+Downloaded data for 2026-10-19 inclusive through 2026-10-31 exclusive (UTC):
+- H1 candles: 228
+- M15 candles: 912
+- M5 candles: 2,736
+- Synchronized Dukascopy ticks: 3,419,184
+- M5 tick-spread coverage: 100%
+
+GLP replay:
+- Timestamped news lookups: 2,137
+- WAIT signals: 2,137
+- Trades: 0
+- Invalid signals: 0
+- Execution readiness: false
+- News status: UNAVAILABLE — FAIL CLOSED
+
+The zero-trade result is expected because no independently reviewed historical news calendar is connected. This proves that real Dukascopy data can pass through the replay pipeline while missing news evidence blocks every decision. It is **not** evidence of profitable or losing GLP performance.
+
+Artifact: `goldguard-glp-dukascopy-fail-closed-2026-10-19` (ID 16304381195), containing raw candle/tick files and `glp-fail-closed-replay-report.json`. The artifact is retained by GitHub until 2026-12-23.
+
+The cost profile still uses placeholder slippage/commission settings and Dukascopy quotes are not Exness execution prices. A separate real-news, cost-verified, untouched holdout is still required before strategy performance can be assessed.
