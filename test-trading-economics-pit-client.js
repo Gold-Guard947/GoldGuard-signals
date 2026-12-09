@@ -1,0 +1,24 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {buildUrl,fetchPIT}=require("./trading-economics-pit-client.js");
+const url=buildUrl({country:"United States",indicator:"Consumer Price Index",startDate:"2026-01-01",endDate:"2026-01-31"});
+assert.equal(url,"https://api.tradingeconomics.com/calendar/country/united%20states/indicator/consumer%20price%20index/2026-01-01/2026-01-31");
+assert.throws(()=>buildUrl({country:"Canada",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31"}),/United States/);
+assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2026-02-30",endDate:"2026-03-01"}),/valid YYYY-MM-DD/);
+assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2026-02-02",endDate:"2026-02-01"}),/ascending/);
+(async()=>{
+ let seen;
+ const noKey=await fetchPIT({indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",fetchImpl:async()=>({ok:true,json:async()=>[]})});
+ assert.equal(noKey.valid,false);
+ const good=await fetchPIT({apiKey:"DO_NOT_LEAK",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",now:new Date("2026-12-09T00:00:00Z"),fetchImpl:async(u,o)=>{seen={u,o};return {ok:true,json:async()=>[{CalendarId:"1"}]};}});
+ assert.equal(good.valid,true,good.reason);
+ assert.equal(seen.o.headers.Authorization,"DO_NOT_LEAK");
+ assert.equal(seen.u.includes("DO_NOT_LEAK"),false);
+ assert.equal(JSON.stringify(good).includes("DO_NOT_LEAK"),false);
+ assert.equal(good.events.length,1);
+ const badHttp=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",fetchImpl:async()=>({ok:false,status:401})});
+ assert.equal(badHttp.valid,false);
+ const badJson=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",fetchImpl:async()=>({ok:true,json:async()=>({error:"bad"})})});
+ assert.equal(badJson.valid,false);
+ console.log("Trading Economics PIT client tests passed: endpoint construction, date validation, secret header handling, redaction, HTTP and JSON fail-closed behaviour.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
