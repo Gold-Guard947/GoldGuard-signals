@@ -1,5 +1,5 @@
 /*
- GOLDGUARD DUKASCOPY HISTORICAL BRIDGE V1.0
+ GOLDGUARD DUKASCOPY HISTORICAL BRIDGE V1.1
  Converts validated Dukascopy Bid/Ask candle datasets into the existing
  GoldGuard historical-integration input shape.
  M5 spread is the median of synchronized tick spreads inside each candle.
@@ -13,7 +13,7 @@
   if(root) root.GoldGuardDukascopyHistoricalBridge=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
-  const VERSION="1.0";
+  const VERSION="1.1";
   const DURATIONS={H1:3600000,M15:900000,M5:300000};
   function fail(message){throw new Error(message);}
   function validPointSize(value){
@@ -33,6 +33,29 @@
     const sorted=values.slice().sort((a,b)=>a-b);
     const mid=Math.floor(sorted.length/2);
     return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  }
+  function buildGlpReplayInput(converted,options){
+    const opts=options||{};
+    if(!converted||converted.valid!==true||!converted.data) fail("A valid Dukascopy bridge result is required");
+    const calendar=opts.calendar;
+    if(!calendar||calendar.valid!==true||typeof calendar.statusAt!=="function") fail("A validated historical news calendar is required for GLP replay");
+    if(!opts.executionCosts||typeof opts.executionCosts!=="object") fail("Explicit executionCosts are required for GLP replay");
+    const d=converted.data;
+    for(const tf of ["h1","m15","m5"]){
+      if(!Array.isArray(d[tf])||d[tf].length===0) fail("Dukascopy "+tf.toUpperCase()+" candles are required");
+    }
+    const newsStatusAt=timestamp=>calendar.statusAt(timestamp);
+    return Object.freeze({
+      symbol:"XAUUSD",strategy:"GLP",
+      h1:d.h1,m15:d.m15,m5:d.m5,
+      newsStatusAt,
+      executionCosts:opts.executionCosts,
+      riskPercent:opts.riskPercent===undefined?0.25:opts.riskPercent,
+      rewardRiskRatio:opts.rewardRiskRatio===undefined?1.5:opts.rewardRiskRatio,
+      glpConfig:Object.assign({},opts.glpConfig||{}),
+      researchOnly:true,
+      dataProvenance:Object.freeze({provider:"Dukascopy",newsProvider:calendar.provider||"AUDITED HISTORICAL CALENDAR",newsDatasetId:calendar.datasetId||null})
+    });
   }
   function build(data,options){
     if(!data||typeof data!=="object") fail("Validated Dukascopy datasets are required");
@@ -97,5 +120,5 @@
       mode:"HISTORICAL DATA ONLY"
     });
   }
-  return Object.freeze({version:VERSION,mode:"HISTORICAL RESEARCH ONLY",build});
+  return Object.freeze({version:VERSION,mode:"HISTORICAL RESEARCH ONLY",build,buildGlpReplayInput});
 });
