@@ -37,8 +37,10 @@ assert.throws(()=>bridge.build(datasets,{pointSize:0,m5Ticks:ticks,newsBlocked:f
 assert.equal(result.data.m5[0].SpreadPrice,0.55);
 assert.equal(result.quality.spreadPointConversionAvailable,true);
 assert.equal(result.quality.spreadPointCoveragePercent,66.67);
-assert.throws(()=>bridge.buildGlpReplayInput(result,{executionCosts:{}}),/validated historical news calendar/);
-assert.throws(()=>bridge.buildGlpReplayInput(result,{calendar:{valid:false},executionCosts:{}}),/validated historical news calendar/);
+const noCalendarReplay=bridge.buildGlpReplayInput(result,{executionCosts:{spreadMode:"PRICE",spreadPrice:0.55,slippagePrice:0.05,commissionPerLot:0,commissionCurrency:"USD",commissionMode:"ROUND_TURN",lots:0.01}});
+assert.equal(noCalendarReplay.dataProvenance.newsStatus,"UNAVAILABLE_FAIL_CLOSED");
+assert.equal(noCalendarReplay.newsStatusAt(base+1000).verified,false);
+assert.throws(()=>bridge.buildGlpReplayInput(result,{calendar:{valid:true},executionCosts:{}}),/statusAt function/);
 const queried=[];
 const calendar={valid:true,provenance:{provider:"TEST CALENDAR ONLY",datasetId:"synthetic-calendar",sourceUrl:"https://example.invalid/calendar",retrievedAt:"2026-12-01T00:00:00Z"},auditId:"a".repeat(64),statusAt:t=>{queried.push(t);return {verified:true,coverage:"complete",blocked:false,source:"TEST CALENDAR ONLY"};}};
 const replay=bridge.buildGlpReplayInput(result,{calendar,executionCosts:{spreadMode:"PRICE",spreadPrice:0.55,slippagePrice:0.05,commissionPerLot:0,commissionCurrency:"USD",commissionMode:"ROUND_TURN",lots:0.01}});
