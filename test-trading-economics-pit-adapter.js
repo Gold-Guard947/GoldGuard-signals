@@ -5,7 +5,7 @@ const events=[
  {CalendarId:"101",Date:"2026-11-05T13:30:00",Country:"United States",Event:"Consumer Price Index",Category:"Inflation Rate",Importance:3,DateSpan:"0"},
  {CalendarId:"102",Date:"2026-11-06T13:30:00",Country:"United States",Event:"Employment Change",Importance:2,DateSpan:"0"}
 ];
-assert.match(normalize({events}).reason,/timezone is not explicitly confirmed/);
+assert.match(normalize({events}).reason,/explicitly acknowledge/);
 const good=normalize({events,providerTimestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",datasetId:"synthetic",sourceUrl:"https://api.tradingeconomics.com/calendar/country/united%20states/indicator/cpi/2026-11-01/2026-12-01",retrievedAt:"2026-12-09T00:00:00Z"});
 assert.equal(good.valid,true,good.reason);
 assert.equal(good.rawEventCount,2);
