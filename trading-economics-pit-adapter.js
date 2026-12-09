@@ -3,15 +3,15 @@
 /*
  * Trading Economics PIT response normalizer V1.0.
  * Does not make network calls or hold credentials.
- * The PIT docs show timestamps without a timezone suffix. Therefore a caller
- * must supply a separately reviewed timestamp contract before naive timestamps
- * can be interpreted as UTC. Estimated-time events are rejected for blackout use.
+ * The PIT sample serializes timestamps without a suffix; the provider's calendar
+ * schema documents Date as UTC. Require the caller to acknowledge that documented
+ * contract explicitly. Estimated-time events are rejected for blackout use.
  */
 function fail(reason){return {valid:false,reason,mode:"HISTORICAL RESEARCH ONLY"};}
 function normalize(input){
  if(!input||typeof input!=="object")return fail("Normalizer input is required.");
- if(input.providerTimestampContract!=="UTC_CONFIRMED_BY_PROVIDER")return fail("Trading Economics PIT timestamp timezone is not explicitly confirmed; do not infer UTC from a timezone-naive Date field.");
- if(!Array.isArray(input.events))return fail("PIT response must be a JSON event array.");
+ if(input.providerTimestampContract!=="UTC_PER_TRADING_ECONOMICS_SCHEMA")return fail("Caller must explicitly acknowledge Trading Economics calendar schema Date=UTC; no implicit timezone inference is allowed.");
+ if(typeof input.datasetId!=="string"||!input.datasetId.trim()||typeof input.sourceUrl!=="string"||!/^https:\/\//.test(input.sourceUrl)||typeof input.retrievedAt!=="string"||!/^\\d{4}-\\d{2}-\\d{2}T.*Z$/.test(input.retrievedAt))return fail("Dataset ID, HTTPS source URL and UTC retrieval timestamp are required.");\n if(!Array.isArray(input.events))return fail("PIT response must be a JSON event array.");
  const out=[],ids=new Set();
  for(let i=0;i<input.events.length;i++){
   const e=input.events[i];
@@ -33,6 +33,6 @@ function normalize(input){
    out.push({eventId:id,timestamp:new Date(ms).toISOString(),currency:"USD",impact:"HIGH",name});
   }
  }
- return {valid:true,provider:"Trading Economics",datasetId:String(input.datasetId||""),sourceUrl:"https://api.tradingeconomics.com/calendar/country/united%20states/indicator/",timestampContract:"UTC_CONFIRMED_BY_PROVIDER",rawEventCount:input.events.length,highImpactUsdEvents:out,limitations:["The timestamp contract must be confirmed directly with Trading Economics for this PIT endpoint before this normalizer may be used on real data.","This adapter only normalizes the supplied indicator query; it does not prove the expected indicator inventory is exhaustive.","DateSpan values other than 0 are rejected because estimated release times are unsafe for precise blackout boundaries."]};
+ return {valid:true,provider:"Trading Economics",datasetId:String(input.datasetId||""),sourceUrl:String(input.sourceUrl||""),retrievedAt:String(input.retrievedAt||""),timestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",rawEventCount:input.events.length,highImpactUsdEvents:out,limitations:["The timestamp contract must be confirmed directly with Trading Economics for this PIT endpoint before this normalizer may be used on real data.","This adapter only normalizes the supplied indicator query; it does not prove the expected indicator inventory is exhaustive.","DateSpan values other than 0 are rejected because estimated release times are unsafe for precise blackout boundaries."]};
 }
 module.exports={normalize};
