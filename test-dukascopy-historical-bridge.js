@@ -40,7 +40,7 @@ assert.equal(result.quality.spreadPointCoveragePercent,66.67);
 assert.throws(()=>bridge.buildGlpReplayInput(result,{executionCosts:{}}),/validated historical news calendar/);
 assert.throws(()=>bridge.buildGlpReplayInput(result,{calendar:{valid:false},executionCosts:{}}),/validated historical news calendar/);
 const queried=[];
-const calendar={valid:true,provider:"TEST CALENDAR ONLY",datasetId:"synthetic-calendar",statusAt:t=>{queried.push(t);return {verified:true,coverage:"complete",blocked:false,source:"TEST CALENDAR ONLY"};}};
+const calendar={valid:true,provenance:{provider:"TEST CALENDAR ONLY",datasetId:"synthetic-calendar",sourceUrl:"https://example.invalid/calendar",retrievedAt:"2026-12-01T00:00:00Z"},auditId:"a".repeat(64),statusAt:t=>{queried.push(t);return {verified:true,coverage:"complete",blocked:false,source:"TEST CALENDAR ONLY"};}};
 const replay=bridge.buildGlpReplayInput(result,{calendar,executionCosts:{spreadMode:"PRICE",spreadPrice:0.55,slippagePrice:0.05,commissionPerLot:0,commissionCurrency:"USD",commissionMode:"ROUND_TURN",lots:0.01}});
 assert.equal(replay.strategy,"GLP");
 assert.equal(typeof replay.newsStatusAt,"function");
