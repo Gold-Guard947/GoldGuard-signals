@@ -4,7 +4,7 @@
 
 ## Requirements for an acceptable XAUUSD research calendar
 
-1. Historical USD macro releases with original scheduled/release timestamps in UTC.
+1. Historical USD macro releases with original scheduled/release timestamps and a documented timezone.
 2. A defensible high-impact classification, with a documented mapping for USD events.
 3. Historical point-in-time records where possible, so later revisions or changed event metadata do not leak into past decisions.
 4. Explicit date-range coverage, pagination completion, stable event identifiers, duplicate checks, and reproducible raw exports.
@@ -12,23 +12,19 @@
 6. A licensing plan that permits the intended research and any later redistribution. Do not commit API keys or raw licensed data to the public repository.
 7. If any required field, range, page, timestamp, or provenance check is uncertain, return WAIT.
 
-## Provider candidates reviewed
+## Provider candidate: Trading Economics
 
-### Trading Economics — strongest documented fit, paid access required
+**Best documented candidate so far; not connected or approved yet.**
 
-Its documentation describes historical point-in-time calendar records, UTC date-range parameters, event importance values (1 low, 2 medium, 3 high), and event metadata. Point-in-time retrieval is particularly relevant to avoiding look-ahead and revision leakage in historical backtests. Published pricing lists a paid Standard plan (currently advertised with a $49 trial week and $199 monthly billing); verify current terms and redistribution rights before subscribing.
+Its official documentation describes point-in-time calendar retrieval that preserves how events appeared on a historical date, specifically for backtesting without look-ahead from later revisions. The documented PIT endpoint is scoped to one country and one indicator per request, with a date range. The calendar response schema documents `CalendarId`, event date, country, category, event, importance, last update, and other fields. Importance is documented as 1 = low, 2 = medium, 3 = high. Calendar tools describe date inputs as UTC and note a maximum of 1,000 events per request, so pagination/completeness and timezone handling must be explicitly audited.
 
 Official references:
-- https://docs.tradingeconomics.com/mcp/tools/calendar/
-- https://docs.tradingeconomics.com/economic_calendar/point-in-time/
-- https://tradingeconomics.com/api/pricing.aspx
+- Point-in-time calendar: https://docs.tradingeconomics.com/economic_calendar/point-in-time/
+- Calendar tools, UTC parameters and event fields: https://docs.tradingeconomics.com/mcp/tools/calendar/
+- API authentication: https://docs.tradingeconomics.com/get_started/
+- Pricing: https://tradingeconomics.com/api/pricing.aspx
 
-### EODHD — historical events documented, but paid plan and classification gap
-
-Its Economic Events API documentation says data starts in December 2019 and supports date-range queries. The documentation states that Economic Events is included in Fundamentals and All-In-One plans and that demo/free-plan keys return HTTP 403. The documented response includes country, event type and a date-time string, but does not document a direct high-impact importance field. A separate, reviewed classification policy would therefore be required; that mapping must not be guessed.
-
-Official reference:
-- https://eodhd.com/financial-apis/economic-events-data-api
+The pricing page currently advertises a Standard plan with a $49 trial week and $199 monthly billing. Confirm the actual subscription, API entitlements, request limits, PIT availability and licensing terms directly before paying. A trial or ordinary calendar endpoint must not be assumed to include every required historical PIT feature.
 
 ## Current engineering status
 
