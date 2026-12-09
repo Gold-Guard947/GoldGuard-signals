@@ -16,6 +16,8 @@ on:
       - "test-historical-news-calendar.js"
       - "historical-news-import-audit.js"
       - "historical-news-batch-audit.js"
+      - "trading-economics-pit-client.js"
+      - "test-trading-economics-pit-client.js"
       - "trading-economics-pit-adapter.js"
       - "test-trading-economics-pit-adapter.js"
       - "test-historical-news-batch-audit.js"
@@ -66,5 +68,6 @@ jobs:
       - run: node test-historical-news-import-audit.js
       - run: node test-historical-news-batch-audit.js
       - run: node test-trading-economics-pit-adapter.js
+      - run: node test-trading-economics-pit-client.js
       - run: node test-dukascopy-historical-bridge.js
       - run: node --check test-dukascopy-glp-replay-fail-closed.js
