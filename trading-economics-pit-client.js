@@ -1,12 +1,15 @@
 "use strict";
 
 /*
- * Trading Economics PIT HTTP client V1.0.
- * Uses Authorization header so API credentials never appear in URLs, logs,
- * committed files, or returned provenance. Network transport is injectable
- * for deterministic tests. This client fetches one country/indicator/date
- * range; it does not certify a complete US macro-event inventory.
+ * Trading Economics PIT HTTP client V1.1.
+ * Fetches one US country/indicator/date-range response and produces an
+ * integrity-auditable import bundle. No API credentials are placed in URLs,
+ * returned provenance, error text, or logs. Hashes prove internal consistency,
+ * not provider authenticity or completeness.
  */
+const crypto=require("node:crypto");
+const {normalize}=require("./trading-economics-pit-adapter.js");
+const {sha256}=require("./historical-news-import-audit.js");
 function fail(reason){return {valid:false,reason,mode:"HISTORICAL RESEARCH ONLY"};}
 function validDate(s){
  if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
@@ -25,16 +28,32 @@ async function fetchPIT(options){
  const key=typeof options.apiKey==="string"?options.apiKey.trim():"";
  if(!key)return fail("Trading Economics API key is missing; provide it through a protected runtime secret.");
  if(typeof options.fetchImpl!=="function")return fail("An injected fetch implementation is required.");
- let url;
- try{url=buildUrl(options);}catch(e){return fail(e.message);}
- let response;
- try{
-  response=await options.fetchImpl(url,{method:"GET",headers:{Authorization:key,Accept:"application/json"}});
- }catch(_){return fail("PIT request failed at the transport layer; sensitive request details were suppressed.");}
+ let url;try{url=buildUrl(options);}catch(e){return fail(e.message);}
+ let response;try{response=await options.fetchImpl(url,{method:"GET",headers:{Authorization:key,Accept:"application/json"} });}
+ catch(_){return fail("PIT request failed at the transport layer; sensitive request details were suppressed.");}
  if(!response||response.ok!==true)return fail("PIT provider returned a non-success HTTP response; response body and credentials are intentionally not echoed.");
- let events;
- try{events=await response.json();}catch(_){return fail("PIT provider response was not valid JSON.");}
+ let rawText;try{rawText=await response.text();}catch(_){return fail("PIT provider response body could not be read.");}
+ let events;try{events=JSON.parse(rawText);}catch(_){return fail("PIT provider response was not valid JSON.");}
  if(!Array.isArray(events))return fail("PIT provider response must be a JSON event array.");
- return {valid:true,provider:"Trading Economics",sourceUrl:url,request:{country:"United States",indicator:String(options.indicator).trim(),startDate:options.startDate,endDate:options.endDate},events,retrievedAt:(options.now instanceof Date?options.now:new Date()).toISOString(),limitations:["One indicator query only; no claim of exhaustive US high-impact event coverage.","The response must pass trading-economics-pit-adapter.js and the multi-query import audit before use.","Provider account entitlement, retention rights and completeness require independent confirmation."]};
+ const retrievedAt=(options.now instanceof Date?options.now:new Date()).toISOString();
+ const datasetId=String(options.datasetId||"").trim();
+ if(!datasetId)return fail("A stable datasetId is required for an auditable import.");
+ const normalized=normalize({providerTimestampContract:"UTC_PER_TRADING_ECONOMICS_SCHEMA",datasetId,sourceUrl:url,retrievedAt,events});
+ if(normalized.valid!==true)return fail("PIT response failed normalization: "+normalized.reason);
+ const coverageStart=options.startDate+"T00:00:00.000Z";
+ const endExclusive=new Date(Date.parse(options.endDate+"T00:00:00.000Z")+86400000).toISOString();
+ const auditEvents=normalized.highImpactUsdEvents;
+ const page={pageIndex:0,requestCursor:null,hasMore:false,nextCursor:null,events:auditEvents};
+ const pageText=JSON.stringify(page);
+ const bundle={
+  query:{country:"United States",indicator:String(options.indicator).trim()},
+  manifest:{provider:"Trading Economics",datasetId,sourceUrl:url,retrievedAt,coverageStart,coverageEnd:endExclusive,requestRanges:[{start:coverageStart,end:endExclusive}],pages:[{pageIndex:0,sha256:sha256(pageText),eventCount:auditEvents.length}]},
+  pages:[{pageIndex:0,rawText:pageText}],
+  rawResponseSha256:sha256(rawText),
+  rawEventCount:events.length,
+  normalizedHighImpactUsdCount:auditEvents.length,
+  limitations:["This bundle covers one indicator query only; no claim of exhaustive US high-impact event coverage.","The PIT source response is retained only as a hash in this return value; preserve the raw response securely if retention is permitted.","The synthetic one-page wrapper records that this endpoint response had no pagination cursor; it is not evidence of provider-side completeness.","Provider account entitlement, terms, PIT availability and timestamp contract require independent confirmation."]
+ };
+ return {valid:true,provider:"Trading Economics",request:bundle.query,sourceUrl:url,retrievedAt,normalized,importBundle:bundle};
 }
 module.exports={buildUrl,fetchPIT};
