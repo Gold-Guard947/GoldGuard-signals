@@ -1,0 +1,26 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {ENDPOINT,fetchCatalogue}=require("./trading-economics-indicator-catalogue-client.js");
+const {sha256}=require("./historical-news-import-audit.js");
+(async()=>{
+ assert.equal(ENDPOINT,"https://api.tradingeconomics.com/indicators?calendar=1&country=united%20states");
+ assert.equal((await fetchCatalogue({fetchImpl:async()=>({ok:true,text:async()=>"[]"})})).valid,false,"missing key fails closed");
+ const rows=[{Category:"Initial Jobless Claims",CategoryGroup:"Labour"},{Category:"Inflation Rate",CategoryGroup:"Prices"}];
+ const raw=JSON.stringify(rows);let request;
+ const good=await fetchCatalogue({apiKey:"NEVER_LEAK",now:new Date("2026-12-09T00:00:00Z"),fetchImpl:async(url,opts)=>{request={url,opts};return {ok:true,text:async()=>raw};}});
+ assert.equal(good.valid,true,good.reason);
+ assert.equal(request.url,ENDPOINT);
+ assert.equal(request.opts.headers.Authorization,"NEVER_LEAK");
+ assert.equal(request.url.includes("NEVER_LEAK"),false);
+ assert.equal(JSON.stringify(good).includes("NEVER_LEAK"),false);
+ assert.equal(good.rowCount,2);
+ assert.equal(good.sha256,sha256(raw));
+ assert.equal(good.rawText,raw);
+ const malformed=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify([{Category:"No group"}])})});
+ assert.equal(malformed.valid,false);
+ const dup=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify([...rows,rows[0]])})});
+ assert.equal(dup.valid,false);
+ const failed=await fetchCatalogue({apiKey:"x",fetchImpl:async()=>({ok:false})});
+ assert.equal(failed.valid,false);
+ console.log("Trading Economics catalogue client tests passed: official endpoint, secret header, raw response checksum, row schema, duplicate detection and fail-closed errors.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
