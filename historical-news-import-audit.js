@@ -20,11 +20,10 @@ function audit(input){
  if(!m||typeof m!=="object")return fail("Import manifest is required.");
  if(typeof m.provider!=="string"||!m.provider.trim()||typeof m.datasetId!=="string"||!m.datasetId.trim()||typeof m.sourceUrl!=="string"||!/^https:\/\//.test(m.sourceUrl))return fail("Provider, datasetId and HTTPS sourceUrl are required.");
  if(utc(m.retrievedAt)===null||utc(m.coverageStart)===null||utc(m.coverageEnd)===null||utc(m.coverageEnd)<=utc(m.coverageStart))return fail("Manifest timestamps and coverage must be valid UTC values.");
- if(!Array.isArray(m.requestRanges)||m.requestRanges.length===0)return fail("At least one explicit provider request range is required.");
- for(const r of m.requestRanges){
-  if(!r||utc(r.start)===null||utc(r.end)===null||utc(r.end)<=utc(r.start))return fail("Every request range must have valid UTC start/end.");
-  if(utc(r.start)<utc(m.coverageStart)||utc(r.end)>utc(m.coverageEnd))return fail("Request range falls outside declared dataset coverage.");
- }
+ if(!Array.isArray(m.requestRanges)||m.requestRanges.length!==1)return fail("Exactly one audited half-open request range is required for V1.0.");
+ const requestRange=m.requestRanges[0];
+ if(!requestRange||utc(requestRange.start)===null||utc(requestRange.end)===null||utc(requestRange.end)<=utc(requestRange.start))return fail("The provider request range must have valid UTC start/end.");
+ if(requestRange.start!==m.coverageStart||requestRange.end!==m.coverageEnd)return fail("The provider request range must exactly cover the declared half-open dataset range.");
  if(!Array.isArray(m.pages)||m.pages.length===0||!Array.isArray(input.pages)||input.pages.length!==m.pages.length)return fail("Every manifest page must have a matching raw page.");
  const events=[],seenIds=new Set();
  let expectedCursor=null,lastPageHasMore=null;
