@@ -1,32 +1,14 @@
-# Trading Economics PIT integration contract — GLP research
+# Provider catalogue evidence workflow
 
-Status: documentation-backed prototype; no provider account or data import is connected.
+The official Trading Economics documentation confirms the US calendar-indicator catalogue query uses `/indicators?calendar=1&country=united%20states`. The PIT endpoint uses the country/indicator/date-range route already implemented by `trading-economics-pit-client.js`.
 
-## Official endpoints
+Sources:
+- https://docs.tradingeconomics.com/indicators/indicators-countries/
+- https://docs.tradingeconomics.com/economic_calendar/point-in-time/
+- https://docs.tradingeconomics.com/mcp/tools/calendar/
 
-1. US calendar indicator catalogue:
-   `https://api.tradingeconomics.com/indicators?calendar=1&country=united%20states`
-2. Point-in-time event history for one US indicator:
-   `https://api.tradingeconomics.com/calendar/country/united%20states/indicator/{indicator}/{startDate}/{endDate}`
+The two endpoint implementations are separate: the catalogue client retrieves candidate category labels; the PIT client retrieves one historical indicator series. The catalogue snapshot must be preserved and reviewed before mapping. A catalogue entry alone does not prove that historical PIT records exist for every requested date.
 
-Trading Economics documents both the country/indicator PIT route and the indicator catalogue filter. It documents `Date` as UTC and `DateSpan` as the timing-precision flag; `Importance=3` means high impact.
+Authentication is passed in the HTTP Authorization header. Never put credentials in a URL, source file, log, commit, or import bundle.
 
-## Authentication
-
-The official API authentication guide documents the `Authorization` HTTP header as an alternative to the `c` URL parameter. The GLP client uses the header so secrets do not enter URLs or import manifests.
-
-## Important interpretation limits
-
-- A PIT event's `Category` is the provider's category label; it is not automatically equivalent to the user-facing event name in GoldGuard's candidate checklist.
-- The 15-item USD macro list is a draft research checklist, not an exhaustive market-moving-event inventory.
-- Candidate-to-provider mappings must be reviewed against a real catalogue snapshot and real PIT sample. The synthetic tests only test the mapping-audit mechanics.
-- A category appearing in the catalogue and one sample event do not prove full historical availability or complete source coverage.
-- A successful response and matching SHA-256 hash do not independently prove provider authenticity, completeness, licensing, or subscription entitlement.
-- No dataset may be marked provider-verified based solely on this mapping audit. Missing, estimated-time or unreviewed event coverage keeps GLP in WAIT.
-
-## Source documentation
-
-- Trading Economics PIT endpoint: https://docs.tradingeconomics.com/economic_calendar/point-in-time/
-- Trading Economics indicator catalogue: https://docs.tradingeconomics.com/indicators/indicators-countries/
-- Trading Economics authentication: https://docs.tradingeconomics.com/get_started/authentication/
-- Calendar response schema: https://docs.tradingeconomics.com/economic_calendar/schema/
+The existing PIT endpoint path is consistent with the official documentation example. The catalogue endpoint is separately pinned to the documented calendar-filtered US catalogue query. Both remain unconnected to a real provider account until a protected credential and authorized entitlement are supplied.
