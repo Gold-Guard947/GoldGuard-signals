@@ -1,4 +1,5 @@
 name: GoldGuard GLP V1 Research Tests
+# PIT client regression gate includes invalid retrieval clock and 1,000-event cap checks.
 on:
   push:
     branches: [glp-v1-research]
