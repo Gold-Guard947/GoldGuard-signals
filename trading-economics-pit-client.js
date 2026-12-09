@@ -1,14 +1,17 @@
 "use strict";
 
 /*
- * Trading Economics PIT HTTP client V1.1.
+ * Trading Economics PIT HTTP client V1.2.
  * Fetches one US country/indicator/date-range response and produces an
  * integrity-auditable import bundle. No API credentials are placed in URLs,
  * returned provenance, error text, or logs. Hashes prove internal consistency,
  * not provider authenticity or completeness.
+ * Calendar API responses are capped at 1,000 events per request; this client
+ * refuses a full-cap response rather than silently claiming complete coverage.
  */
 const {normalize}=require("./trading-economics-pit-adapter.js");
 const {sha256}=require("./historical-news-import-audit.js");
+const MAX_CALENDAR_EVENTS_PER_REQUEST=1000;
 function fail(reason){return {valid:false,reason,mode:"HISTORICAL RESEARCH ONLY"};}
 function validDate(s){
  if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
@@ -36,6 +39,7 @@ async function fetchPIT(options){
  let rawText;try{rawText=await response.text();}catch(_){return fail("PIT provider response body could not be read.");}
  let events;try{events=JSON.parse(rawText);}catch(_){return fail("PIT provider response was not valid JSON.");}
  if(!Array.isArray(events))return fail("PIT provider response must be a JSON event array.");
+ if(events.length>=MAX_CALENDAR_EVENTS_PER_REQUEST)return fail("PIT response reached the provider's 1,000-event calendar request cap; split the date range into smaller requests before claiming complete coverage.");
  const retrievedAt=clock.toISOString();
  const datasetId=String(options.datasetId||"").trim();
  if(!datasetId)return fail("A stable datasetId is required for an auditable import.");
@@ -54,8 +58,8 @@ async function fetchPIT(options){
   rawResponseText:rawText,
   rawEventCount:events.length,
   normalizedHighImpactUsdCount:auditEvents.length,
-  limitations:["This bundle covers one indicator query only; no claim of exhaustive US high-impact event coverage.","The exact raw PIT response is included in this in-memory bundle for independent audit; store it only in access-controlled storage if provider terms permit.","The endpoint response is represented as one transport page because this client issues one HTTP request; this does not establish provider-side pagination or exhaustive query coverage.","Provider account entitlement, terms, PIT availability and timestamp contract require independent confirmation."]
+  limitations:["This bundle covers one indicator query only; no claim of exhaustive US high-impact event coverage.","The exact raw PIT response is included in this in-memory bundle for independent audit; store it only in access-controlled storage if provider terms permit.","The request is rejected at the 1,000-event calendar API cap; smaller date ranges must be fetched separately and independently audited.","Provider account entitlement, terms, PIT availability and timestamp contract require independent confirmation."]
  };
  return {valid:true,provider:"Trading Economics",request:bundle.query,sourceUrl:url,retrievedAt,normalized,importBundle:bundle};
 }
-module.exports={buildUrl,fetchPIT};
+module.exports={buildUrl,fetchPIT,MAX_CALENDAR_EVENTS_PER_REQUEST};
