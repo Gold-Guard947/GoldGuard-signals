@@ -43,8 +43,10 @@ assert.equal(input.strategy,"GLP");
 assert.equal(input.dataProvenance.newsStatus,"UNAVAILABLE_FAIL_CLOSED");
 let lookups=0;
 const original=input.newsStatusAt;
-input.newsStatusAt=timestamp=>{lookups++;return original(timestamp);};
-const result=global.GoldGuardBacktest.run(input);
+const replayInput=Object.assign({},input,{
+ newsStatusAt:timestamp=>{lookups++;return original(timestamp);}
+});
+const result=global.GoldGuardBacktest.run(replayInput);
 assert.equal(result.valid,true,result.reason);
 assert.ok(lookups>0,"Every GLP decision must query timestamped news status");
 assert.equal(result.totalTrades,0,"Missing real historical news coverage must block every GLP trade");
