@@ -132,7 +132,7 @@
 
     }
 
-    if (!engine || typeof engine.analyze !== "function") {
+    if (data && data.strategy !== "GLP" && (!engine || typeof engine.analyze !== "function")) {
 
       return wait("Signal engine unavailable");
 
