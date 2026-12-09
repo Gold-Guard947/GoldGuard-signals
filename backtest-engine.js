@@ -31,7 +31,7 @@
   const VERSION = "1.3";
 
   const RISK_PERCENT = 0.5;
-  const REWARD_RISK_RATIO = 2;
+  const DEFAULT_REWARD_RISK_RATIO = 2;
 
   const TIMEFRAMES = {
     H1: 60 * 60 * 1000,
@@ -235,6 +235,13 @@
   }
 
   function run(data) {
+
+    const rewardRiskRatio = data && data.rewardRiskRatio !== undefined
+      ? Number(data.rewardRiskRatio)
+      : DEFAULT_REWARD_RISK_RATIO;
+    if (![1, 1.5, 2].includes(rewardRiskRatio)) {
+      return invalid("Reward-to-risk ratio must be 1, 1.5 or 2");
+    }
 
     const integration =
       window.GoldGuardHistoricalIntegration;
@@ -639,7 +646,7 @@
       }
 
       const rewardDistance =
-        riskDistance * REWARD_RISK_RATIO;
+        riskDistance * rewardRiskRatio;
 
       const takeProfit = signal.direction === "BUY"
 
@@ -725,7 +732,11 @@
         m15: closedM15,
         m5: closedM5,
 
-        newsBlocked: data.newsBlocked
+        newsBlocked: data.newsBlocked,
+        strategy: data.strategy || "BASELINE",
+        newsStatus: data.newsStatus,
+        glpConfig: data.glpConfig,
+        closedCandles: true
 
       });
 
@@ -838,7 +849,7 @@
 
       riskPercent: RISK_PERCENT,
 
-      rewardRiskRatio: "1:2",
+      rewardRiskRatio: "1:" + rewardRiskRatio,
 
       executionModel: "NEXT M5 CANDLE OPEN",
 
@@ -942,7 +953,7 @@
 
         "Original signal stop loss is preserved.",
 
-        "Take profit is recalculated at 2R from actual entry.",
+        "Take profit is recalculated from actual next-open entry using configured reward-to-risk ratio " + rewardRiskRatio + "R.",
 
         "Entry candle is checked for stop loss and take profit.",
 
