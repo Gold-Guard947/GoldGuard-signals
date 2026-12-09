@@ -1,9 +1,10 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {buildUrl,fetchPIT}=require("./trading-economics-pit-client.js");
+const {buildUrl,fetchPIT,MAX_CALENDAR_EVENTS_PER_REQUEST}=require("./trading-economics-pit-client.js");
 const {audit}=require("./historical-news-import-audit.js");
 const url=buildUrl({country:"United States",indicator:"Consumer Price Index",startDate:"2026-01-01",endDate:"2026-01-31"});
 assert.equal(url,"https://api.tradingeconomics.com/calendar/country/united%20states/indicator/consumer%20price%20index/2026-01-01/2026-01-31");
+assert.equal(MAX_CALENDAR_EVENTS_PER_REQUEST,1000);
 assert.throws(()=>buildUrl({country:"Canada",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31"}),/United States/);
 assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2026-02-30",endDate:"2026-03-01"}),/valid YYYY-MM-DD/);
 assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2026-02-02",endDate:"2026-02-01"}),/ascending/);
@@ -12,6 +13,8 @@ assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2
  const raw=JSON.stringify(rows);let seen;
  const noKey=await fetchPIT({indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",fetchImpl:async()=>({ok:true,text:async()=>raw})});
  assert.equal(noKey.valid,false);
+ const invalidClock=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",datasetId:"x",now:"not-a-date",fetchImpl:async()=>({ok:true,text:async()=>raw})});
+ assert.equal(invalidClock.valid,false);
  const good=await fetchPIT({apiKey:"DO_NOT_LEAK",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",datasetId:"synthetic-fixture",now:new Date("2026-12-09T00:00:00Z"),fetchImpl:async(u,o)=>{seen={u,o};return {ok:true,text:async()=>raw};}});
  assert.equal(good.valid,true,good.reason);
  assert.equal(seen.o.headers.Authorization,"DO_NOT_LEAK");
@@ -25,9 +28,13 @@ assert.throws(()=>buildUrl({country:"United States",indicator:"CPI",startDate:"2
  assert.equal(audited.valid,true,audited.reason);
  assert.equal(audited.eventCount,1);
  assert.equal(audited.events[0].eventId,"101");
+ const capped=JSON.stringify(Array.from({length:MAX_CALENDAR_EVENTS_PER_REQUEST},(_,i)=>({CalendarId:String(i+1),Date:"2026-01-05T13:30:00",Country:"United States",Event:"Fixture",Importance:1,DateSpan:"0"})));
+ const atCap=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",datasetId:"cap-fixture",now:new Date("2026-12-09T00:00:00Z"),fetchImpl:async()=>({ok:true,text:async()=>capped})});
+ assert.equal(atCap.valid,false);
+ assert.match(atCap.reason,/1,000-event/);
  const badHttp=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",datasetId:"x",fetchImpl:async()=>({ok:false})});
  assert.equal(badHttp.valid,false);
  const badJson=await fetchPIT({apiKey:"x",country:"United States",indicator:"CPI",startDate:"2026-01-01",endDate:"2026-01-31",datasetId:"x",fetchImpl:async()=>({ok:true,text:async()=>"not-json"})});
  assert.equal(badJson.valid,false);
- console.log("Trading Economics PIT client tests passed: secret header handling, raw response hashing, normalization, import-bundle construction and import-audit compatibility.");
+ console.log("Trading Economics PIT client tests passed: secret header handling, invalid retrieval clock rejection, provider event-cap rejection, raw response hashing, normalization, import-bundle construction and import-audit compatibility.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
