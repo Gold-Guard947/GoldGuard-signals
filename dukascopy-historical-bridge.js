@@ -37,8 +37,8 @@
   function buildGlpReplayInput(converted,options){
     const opts=options||{};
     if(!converted||converted.valid!==true||!converted.data) fail("A valid Dukascopy bridge result is required");
-    const calendar=opts.calendar;
-    if(!calendar||calendar.valid!==true||typeof calendar.statusAt!=="function") fail("A validated historical news calendar is required for GLP replay");
+    const calendar=opts.calendar||null;
+    if(calendar!==null&&typeof calendar.statusAt!=="function") fail("Calendar input must expose a timestamped statusAt function");
     if(!opts.executionCosts||typeof opts.executionCosts!=="object") fail("Explicit executionCosts are required for GLP replay");
     const riskPercent=opts.riskPercent===undefined?0.25:opts.riskPercent;
     const rewardRiskRatio=opts.rewardRiskRatio===undefined?1.5:opts.rewardRiskRatio;
@@ -48,7 +48,9 @@
     for(const tf of ["h1","m15","m5"]){
       if(!Array.isArray(d[tf])||d[tf].length===0) fail("Dukascopy "+tf.toUpperCase()+" candles are required");
     }
-    const newsStatusAt=timestamp=>calendar.statusAt(timestamp);
+    const newsStatusAt=timestamp=>calendar
+      ? calendar.statusAt(timestamp)
+      : {verified:false,coverage:"incomplete",blocked:false,source:"NO HISTORICAL NEWS DATA",reason:"No independently reviewed historical calendar is connected; GLP must WAIT."};
     return Object.freeze({
       symbol:"XAUUSD",strategy:"GLP",
       h1:d.h1,m15:d.m15,m5:d.m5,
@@ -58,7 +60,7 @@
       rewardRiskRatio,
       glpConfig:Object.assign({},opts.glpConfig||{}),
       researchOnly:true,
-      dataProvenance:Object.freeze({provider:"Dukascopy",newsProvider:calendar.provenance.provider,newsDatasetId:calendar.provenance.datasetId,newsSourceUrl:calendar.provenance.sourceUrl,newsAuditId:calendar.auditId||null})
+      dataProvenance:Object.freeze({provider:"Dukascopy",newsStatus:calendar?"CALENDAR_CALLBACK_CONNECTED":"UNAVAILABLE_FAIL_CLOSED",newsProvider:calendar&&calendar.provenance?calendar.provenance.provider:null,newsDatasetId:calendar&&calendar.provenance?calendar.provenance.datasetId:null,newsSourceUrl:calendar&&calendar.provenance?calendar.provenance.sourceUrl:null,newsAuditId:calendar&&calendar.auditId||null})
     });
   }
   function build(data,options){
