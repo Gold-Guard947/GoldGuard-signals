@@ -1,0 +1,30 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {INVENTORY_ID,INVENTORY_VERSION,getInventory,auditInventory}=require("./usd-macro-event-inventory.js");
+const {sha256}=require("./historical-news-import-audit.js");
+const inv=getInventory();
+assert.equal(inv.items.length,15);
+assert.equal(inv.status,"DRAFT_REQUIRES_PROVIDER_MAPPING");
+const provider="TEST FIXTURE ONLY",datasetId="synthetic-us-inventory",sourceUrl="https://example.invalid/pit";
+const retrievedAt="2026-12-09T00:00:00Z",coverageStart="2026-01-01T00:00:00Z",coverageEnd="2027-01-01T00:00:00Z";
+function makeResult(item,index){
+ const event={eventId:"fixture-"+index,timestamp:"2026-06-01T13:30:00Z",currency:"USD",impact:"HIGH",name:item.providerIndicator};
+ const page={pageIndex:0,requestCursor:null,hasMore:false,nextCursor:null,events:[event]};
+ const rawText=JSON.stringify(page);
+ return {query:{country:item.country,indicator:item.providerIndicator},manifest:{provider,datasetId,sourceUrl,retrievedAt,coverageStart,coverageEnd,requestRanges:[{start:coverageStart,end:coverageEnd}],pages:[{pageIndex:0,sha256:sha256(rawText),eventCount:1}]},pages:[{pageIndex:0,rawText}]};
+}
+const results=inv.items.map(makeResult);
+const input={inventoryId:INVENTORY_ID,inventoryVersion:INVENTORY_VERSION,batchManifest:{provider,datasetId,sourceUrl,retrievedAt,coverageStart,coverageEnd},queryResults:results};
+const good=auditInventory(input);
+assert.equal(good.valid,true,good.reason);
+assert.equal(good.scopeCompleteForDeclaredInventory,true);
+assert.equal(good.providerCoverageVerified,false);
+assert.equal(good.eligibleForSignal,false);
+assert.equal(good.queryCount,15);
+assert.equal(good.eventCount,15);
+assert.equal(auditInventory({...input,queryResults:results.slice(0,-1)}).valid,false,"missing inventory query must fail");
+assert.equal(auditInventory({...input,queryResults:[...results,results[0]]}).valid,false,"duplicate query must fail");
+const swapped=results.slice();swapped[0]=makeResult({...inv.items[0],providerIndicator:"Unlisted Surprise"},0);
+assert.equal(auditInventory({...input,queryResults:swapped}).valid,false,"unexpected query must fail");
+assert.equal(auditInventory({...input,inventoryVersion:"99.0.0"}).valid,false,"unknown inventory version must fail");
+console.log("USD macro inventory tests passed: 15-item versioned checklist, exact query matching, missing/duplicate/unexpected query rejection, child batch integrity and fail-closed signal eligibility.");
