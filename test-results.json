@@ -1,10 +1,10 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-03T05:37:47.389Z",
-  "commit": "3c18e494d9300c691b1d47da6381704c193e39de",
-  "workflowRunId": "47043953988",
-  "workflowRunNumber": "80",
+  "generatedAt": "2026-12-09T12:53:39.979Z",
+  "commit": "91f2ea1c777d9096adf9a87d5d5d1e0846647b81",
+  "workflowRunId": "48306337852",
+  "workflowRunNumber": "125",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
