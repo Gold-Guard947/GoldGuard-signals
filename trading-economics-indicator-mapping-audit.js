@@ -19,7 +19,7 @@ function parseArray(raw,label){
 }
 function auditMappings(input){
  if(!input||input.inventoryId!==INVENTORY_ID||input.inventoryVersion!==INVENTORY_VERSION)return fail("Exact supported inventory ID and version are required.");
- if(input.catalogueEndpoint!=="https://api.tradingeconomics.com/indicators")return fail("Catalogue endpoint must be the official Trading Economics indicators endpoint without credentials.");
+ if(input.catalogueEndpoint!=="https://api.tradingeconomics.com/indicators?calendar=1&country=united%20states")return fail("Catalogue endpoint must be the official Trading Economics indicators endpoint without credentials.");
  if(typeof input.retrievedAt!=="string"||!/^\d{4}-\d{2}-\d{2}T.*Z$/.test(input.retrievedAt)||!Number.isFinite(Date.parse(input.retrievedAt)))return fail("UTC retrieval timestamp is required.");
  let catalogue,pit;
  try{catalogue=parseArray(input.rawCatalogueJson,"Catalogue");pit=parseArray(input.rawPitSampleJson,"PIT sample");}catch(e){return fail(e.message);}
