@@ -185,8 +185,7 @@
       config.pointSize <= 0 ||
       config.spreadPoints < 0 ||
       config.slippagePoints < 0 ||
-      config.commissionPerLot < 0 ||
-      config.lots <= 0
+      config.commissionPerLot < 0
     ) {
       return {
         valid: false,
@@ -291,6 +290,7 @@
     const accountingConfig = data.accountingConfig;
     const bridge = window.GoldGuardBacktestAccountingBridge;
     if (!bridge || !accountingConfig || !Number.isFinite(accountingConfig.startingEquity) || accountingConfig.startingEquity <= 0) return invalid("V1.3 requires accounting bridge and positive starting equity");
+    if (!accountingConfig.spec || accountingConfig.spec.symbol !== (data.symbol || "XAUUSD")) return invalid("Historical symbol must match verified instrument specification");
     const bridgeConfig = { spec: accountingConfig.spec, accountCurrency: accountingConfig.accountCurrency, commissionToAccountRate: accountingConfig.commissionToAccountRate, executionCosts: costConfig };
     const bridgeReady = bridge.create(bridgeConfig);
     if (!bridgeReady.valid) return invalid("Accounting configuration: " + bridgeReady.reason);
@@ -962,7 +962,7 @@
   };
 
   console.log(
-    "GoldGuard Backtest Engine V1.2 loaded."
+    "GoldGuard Backtest Engine V1.3 loaded."
   );
 
 })();
