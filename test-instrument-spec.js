@@ -1,7 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),sizing=require("./instrument-spec.js");let passed=0;
 function test(n,f){f();passed++;console.log("PASS: "+n);}
-const spec={broker:"ExampleBroker",account:"Demo",symbol:"XAUUSD",quoteCurrency:"USD",accountCurrency:"USD",tickValueCurrency:"USD",pointSize:.01,tickSize:.01,tickValuePerLotAccountCurrency:1,contractSize:100,volumeMin:.01,volumeMax:100,volumeStep:.01,digits:2,source:"Illustrative test fixture; not broker data",verifiedAt:"2026-12-10T00:00:00Z"};
+const spec={broker:"ExampleBroker",account:"Demo",symbol:"XAUUSD",quoteCurrency:"USD",accountCurrency:"USD",tickValueCurrency:"USD",pointSize:.01,tickSize:.01,tickValuePerLotAccountCurrency:1,contractSize:100,volumeMin:.01,volumeMax:100,volumeStep:.01,digits:2,source:"Illustrative test fixture; not broker data",verifiedAt:"2026-01-01T00:00:00Z"};
 const base={direction:"BUY",equity:10000,riskPercent:.5,entryFillPrice:4000.2,stopLossFillPrice:3990.2,accountCurrency:"USD",spec,commissionPerLotRoundTurn:7,commissionCurrency:"USD",commissionToAccountRate:1};
 test("historical-only sizing module",()=>assert.match(sizing.mode,/HISTORICAL/));
 test("valid explicit instrument metadata accepted",()=>assert.equal(sizing.validate(spec).valid,true));
