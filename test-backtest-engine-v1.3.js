@@ -9,6 +9,7 @@ require("./instrument-spec.js");
 require("./trade-accounting.js");
 require("./portfolio-ledger.js");
 require("./backtest-accounting-bridge.js");
+require("./backtest-engine.js");
 require("./backtest-engine-v1.3.js");
 const engine=global.GoldGuardBacktestV13;
 let passed=0;function test(n,f){f();passed++;console.log("PASS: "+n);}
