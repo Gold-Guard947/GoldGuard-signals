@@ -130,7 +130,13 @@ const results = scenarios.map(scenario => {
       totalCommissionUsdReportedSeparately: result.executionCosts.commissionTotal,
       commissionIncludedInEquity: result.executionCosts.commissionIncludedInEquity,
       performanceStatus: result.performanceStatus,
-      executionReadiness: result.executionCosts.executionReadiness
+      executionReadiness: result.executionCosts.executionReadiness,
+      tradeRecords: result.trades.map(t => ({
+        signalTime: t.signalTime,
+        direction: t.direction,
+        entryTime: t.entryTime,
+        rMultiple: t.rMultiple
+      }))
     }
   };
 });
@@ -157,12 +163,12 @@ const sampleComparison = results.map(scenario => ({
   losses: scenario.result.statistics.losses,
   breakEven: scenario.result.statistics.breakEven,
   tradeCountDeltaVsBaseline: scenario.result.totalTrades - baseline.totalTrades,
-  signalsCheckedDeltaVsBaseline: scenario.result.statistics.signalsChecked - baseline.statistics.signalsChecked
+  signalsCheckedDeltaVsBaseline: scenario.result.signalsChecked - baseline.signalsChecked
 }));
 function matchedMeanR(left, right) {
   const key = t => [t.signalTime, t.direction, t.entryTime].join("|");
-  const rightMap = new Map(right.trades.map(t => [key(t), t]));
-  const pairs = left.trades.filter(t => rightMap.has(key(t))).map(t => [t, rightMap.get(key(t))]);
+  const rightMap = new Map(right.tradeRecords.map(t => [key(t), t]));
+  const pairs = left.tradeRecords.filter(t => rightMap.has(key(t))).map(t => [t, rightMap.get(key(t))]);
   if (!pairs.length) return { matchedTrades: 0, leftMeanR: null, rightMeanR: null };
   return {
     matchedTrades: pairs.length,
