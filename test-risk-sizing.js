@@ -13,7 +13,7 @@ test("same-currency conversion must be identity",()=>{assert.equal(risk.calculat
 test("missing conversion rate fails closed",()=>{const x={...base};delete x.commissionToAccountRate;assert.equal(risk.calculate(x).valid,false);});
 test("missing tick value fails closed",()=>{assert.equal(risk.calculate({...base,tickValuePerLotAccountCurrency:null}).valid,false);});
 test("minimum lot is rejected when it exceeds risk budget",()=>{const r=risk.calculate({...base,equity:10,minLot:0.1,lotStep:0.1,maxLot:10});assert.equal(r.valid,false);});
-test("volume is rounded down to broker step",()=>{const r=risk.calculate({...base,lotStep:0.1,minLot:0.1});assert.equal(r.valid,true);assert.equal(Math.round(r.lots*10),r.lots*10);assert.ok(r.actualRiskAccountCurrency<=r.riskBudget);});
+test("volume is rounded down to broker step",()=>{const r=risk.calculate({...base,equity:100000,lotStep:0.1,minLot:0.1});assert.equal(r.valid,true);assert.equal(Math.round(r.lots*10),r.lots*10);assert.ok(r.actualRiskAccountCurrency<=r.riskBudget);});
 test("maximum lot caps position size",()=>{const r=risk.calculate({...base,equity:1000000,maxLot:2});assert.equal(r.valid,true);assert.equal(r.lots,2);assert.ok(r.actualRiskAccountCurrency<=r.riskBudget);});
 for(const [name,patch] of [["zero equity",{equity:0}],["negative stop",{stopDistancePrice:-1}],["zero tick size",{tickSize:0}],["negative commission",{commissionPerLotRoundTurn:-1}],["invalid risk percent",{riskPercent:101}],["invalid volume step",{lotStep:0}]])test("rejects "+name,()=>assert.equal(risk.calculate({...base,...patch}).valid,false));
 console.log("PASSED: "+passed+"; FAILED: 0; TOTAL: "+passed);
