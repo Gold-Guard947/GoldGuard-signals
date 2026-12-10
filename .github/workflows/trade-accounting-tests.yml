@@ -1,4 +1,4 @@
-name: GoldGuard Trade Accounting Unit Tests
+name: GoldGuard Trade Accounting and Portfolio Ledger Tests
 on:
   push:
     branches: [trade-accounting-research]
