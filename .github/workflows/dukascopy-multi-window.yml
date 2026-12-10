@@ -154,6 +154,9 @@ jobs:
       - name: Build comparable historical window summary
         run: node test-dukascopy-regime-summary.js dukascopy-window
 
+      - name: Generate Market Regime Intelligence V1.0 (research only)
+        run: node test-dukascopy-market-regime-intelligence.js dukascopy-window
+
       - name: Upload window data and reports
         if: always()
         uses: actions/upload-artifact@v4
