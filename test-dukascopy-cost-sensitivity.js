@@ -159,9 +159,9 @@ const sampleComparison = results.map(scenario => ({
   id: scenario.id,
   signalsChecked: scenario.result.signalsChecked,
   totalTrades: scenario.result.totalTrades,
-  wins: scenario.result.statistics.wins,
-  losses: scenario.result.statistics.losses,
-  breakEven: scenario.result.statistics.breakEven,
+  wins: scenario.result.wins,
+  losses: scenario.result.losses,
+  breakEven: scenario.result.breakEven,
   tradeCountDeltaVsBaseline: scenario.result.totalTrades - baseline.totalTrades,
   signalsCheckedDeltaVsBaseline: scenario.result.signalsChecked - baseline.signalsChecked
 }));
