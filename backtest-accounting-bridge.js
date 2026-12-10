@@ -29,7 +29,7 @@ function create(config){
  const commissionPerLotRoundTurn=settings.commissionMode==="PER_SIDE"?settings.commissionPerLot*2:settings.commissionPerLot;
  if(!nonnegative(commissionPerLotRoundTurn))return invalid("Invalid round-turn commission");
  const state={config,specApi,accounting,ledger,cost,settings:settings,commissionPerLotRoundTurn};
- return{valid:true,version:"1.0",mode:"HISTORICAL ACCOUNTING BRIDGE ONLY",accountCurrency:config.accountCurrency,commissionPerLotRoundTurn,commissionCurrency:settings.commissionCurrency,executionEnabled:false};
+ return{valid:true,version:"1.0",mode:"HISTORICAL ACCOUNTING BRIDGE ONLY",accountCurrency:config.accountCurrency,commissionPerLotRoundTurn,commissionCurrency:settings.commissionCurrency,executionEnabled:false,specApi,accounting,ledger,cost,settings};
 }
 function sizeEntry(config,input){
  const made=create(config);if(!made.valid)return made;
