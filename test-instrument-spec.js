@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),sizing=require("./instrument-spec.js");let passed=0;
 function test(n,f){f();passed++;console.log("PASS: "+n);}
 const spec={broker:"ExampleBroker",account:"Demo",symbol:"XAUUSD",quoteCurrency:"USD",accountCurrency:"USD",tickValueCurrency:"USD",pointSize:.01,tickSize:.01,tickValuePerLotAccountCurrency:1,contractSize:100,volumeMin:.01,volumeMax:100,volumeStep:.01,digits:2,source:"Illustrative test fixture; not broker data",verifiedAt:"2026-12-10T00:00:00Z"};
-const base={equity:10000,riskPercent:.5,entryFillPrice:4000.2,stopLossFillPrice:3990.2,accountCurrency:"USD",spec,commissionPerLotRoundTurn:7,commissionCurrency:"USD",commissionToAccountRate:1};
+const base={direction:"BUY",equity:10000,riskPercent:.5,entryFillPrice:4000.2,stopLossFillPrice:3990.2,accountCurrency:"USD",spec,commissionPerLotRoundTurn:7,commissionCurrency:"USD",commissionToAccountRate:1};
 test("historical-only sizing module",()=>assert.match(sizing.mode,/HISTORICAL/));
 test("valid explicit instrument metadata accepted",()=>assert.equal(sizing.validate(spec).valid,true));
 test("0.5% sizing includes stop cash risk and round-turn commission",()=>{const r=sizing.calculatePositionSize(base);assert.equal(r.valid,true);assert.equal(r.requestedRiskCash,50);assert.equal(r.lots,.04);assert.equal(r.estimatedPriceRiskCash,40);assert.equal(r.estimatedCommissionCash,.28);assert.ok(r.estimatedAllInRiskCash<=50);});
@@ -15,6 +15,10 @@ test("rejects future verification timestamp",()=>assert.equal(sizing.validate({.
 test("rejects account currency mismatch",()=>assert.equal(sizing.calculatePositionSize({...base,accountCurrency:"ZAR"}).valid,false));
 test("rejects minimum lot that would breach all-in risk",()=>{const x={...spec,volumeMin:.1};assert.equal(sizing.calculatePositionSize({...base,spec:x}).valid,false);});
 test("rejects zero stop distance",()=>assert.equal(sizing.calculatePositionSize({...base,stopLossFillPrice:base.entryFillPrice}).valid,false));
+test("rejects BUY stop on wrong side of entry",()=>assert.equal(sizing.calculatePositionSize({...base,stopLossFillPrice:4010}).valid,false));
+test("rejects SELL stop on wrong side of entry",()=>assert.equal(sizing.calculatePositionSize({...base,direction:"SELL",stopLossFillPrice:3990}).valid,false));
+test("accepts correctly placed SELL stop",()=>assert.equal(sizing.calculatePositionSize({...base,direction:"SELL",stopLossFillPrice:4010}).valid,true));
+test("rejects missing trade direction",()=>assert.equal(sizing.calculatePositionSize({...base,direction:null}).valid,false));
 test("caps volume at verified maximum",()=>{const x={...spec,volumeMax:.03};const r=sizing.calculatePositionSize({...base,equity:100000,riskPercent:1,spec:x});assert.equal(r.valid,true);assert.equal(r.lots,.03);assert.ok(r.estimatedAllInRiskCash<=r.requestedRiskCash);});
 test("requires commission conversion metadata",()=>assert.equal(sizing.calculatePositionSize({...base,commissionToAccountRate:null}).valid,false));
 test("same-currency commission requires conversion rate one",()=>assert.equal(sizing.calculatePositionSize({...base,commissionToAccountRate:2}).valid,false));
