@@ -1,0 +1,163 @@
+name: GoldGuard XAUUSD 2025 Cross-Year Baseline Validation
+
+on:
+  push:
+    branches:
+      - 2025-cross-year-baseline-validation
+    paths:
+      - ".github/workflows/dukascopy-2025-cross-year-validation.yml"
+      - "test-dukascopy-real-artifact-integration.js"
+      - "test-dukascopy-backtest-replay.js"
+      - "test-dukascopy-signal-diagnostics.js"
+      - "test-dukascopy-cost-sensitivity.js"
+      - "dukascopy-adapter.js"
+      - "dukascopy-historical-bridge.js"
+      - "data-adapter.js"
+      - "execution-cost.js"
+      - "signal-engine.js"
+      - "historical-integration.js"
+      - "backtest-engine.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline-window:
+    name: XAUUSD 2025 baseline ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: jan-06-to-20
+            from_date: "2025-01-06"
+            to_date: "2025-01-20"
+          - label: mar-03-to-17
+            from_date: "2025-03-03"
+            to_date: "2025-03-17"
+          - label: may-05-to-19
+            from_date: "2025-05-05"
+            to_date: "2025-05-19"
+          - label: jul-07-to-21
+            from_date: "2025-07-07"
+            to_date: "2025-07-21"
+          - label: sep-01-to-15
+            from_date: "2025-09-01"
+            to_date: "2025-09-15"
+          - label: nov-03-to-17
+            from_date: "2025-11-03"
+            to_date: "2025-11-17"
+    env:
+      FROM_DATE: ${{ matrix.from_date }}
+      TO_DATE: ${{ matrix.to_date }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download Bid and Ask candle history
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dukascopy-2025
+          for timeframe in m5 m15 h1; do
+            for side in bid ask; do
+              npx --yes dukascopy-node@1.52.0 \
+                -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" \
+                -t "${timeframe}" -p "${side}" -f csv \
+                -dir ./dukascopy-2025 \
+                -fn "xauusd-${timeframe}-${side}" -v
+            done
+          done
+
+      - name: Download synchronized XAUUSD tick history
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes dukascopy-node@1.52.0 \
+            -i xauusd -from "${FROM_DATE}" -to "${TO_DATE}" \
+            -t tick -f csv \
+            -dir ./dukascopy-2025 \
+            -fn xauusd-m5-ticks -v
+
+      - name: Validate Bid Ask alignment and tick-derived spread coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const adapter = require("./dukascopy-adapter.js");
+          const bridge = require("./dukascopy-historical-bridge.js");
+          const dir = "dukascopy-2025";
+          const normalized = {};
+          for (const tf of ["m5", "m15", "h1"]) {
+            for (const side of ["bid", "ask"]) {
+              const file = path.join(dir, `xauusd-${tf}-${side}.csv`);
+              if (!fs.existsSync(file)) throw new Error("Missing " + file);
+              normalized[tf + side] = adapter.normalizeCsv(fs.readFileSync(file, "utf8"), {
+                timeframe: tf.toUpperCase(), side
+              });
+            }
+          }
+          const bundle = adapter.buildBundle({
+            h1Bid: normalized.h1bid, h1Ask: normalized.h1ask,
+            m15Bid: normalized.m15bid, m15Ask: normalized.m15ask,
+            m5Bid: normalized.m5bid, m5Ask: normalized.m5ask
+          });
+          if (!bundle.fullyAligned) throw new Error("Bid/Ask candles are not fully aligned");
+          const tickPath = path.join(dir, "xauusd-m5-ticks.csv");
+          if (!fs.existsSync(tickPath)) throw new Error("Synchronized tick file missing");
+          const ticks = adapter.normalizeTickCsv(fs.readFileSync(tickPath, "utf8"));
+          const bridged = bridge.build(bundle, { m5Ticks: ticks, newsBlocked: false });
+          if (!bridged.valid || bridged.quality.m5TickCoveragePercent !== 100) {
+            throw new Error("Bridge invalid or M5 tick-spread coverage below 100%");
+          }
+          if (bridged.quality.executionReadiness !== false) {
+            throw new Error("Historical-only execution readiness safeguard failed");
+          }
+          if (!bridged.data.m5.every(c => Number.isFinite(c.SpreadPrice) && c.SpreadPrice >= 0 && c.Spread === null)) {
+            throw new Error("Raw spread preservation / no assumed point-size safeguard failed");
+          }
+          const spread = adapter.summarizeSpread(ticks);
+          const report = [
+            "# Dukascopy 2025 cross-year validation",
+            "",
+            "- Range: " + process.env.FROM_DATE + " inclusive to " + process.env.TO_DATE + " exclusive UTC",
+            "- H1 / M15 / M5 candles: " + bridged.data.h1.length + " / " + bridged.data.m15.length + " / " + bridged.data.m5.length,
+            "- Synchronized ticks: " + ticks.length,
+            "- M5 tick-spread coverage: " + bridged.quality.m5TickCoveragePercent + "%",
+            "- Tick spread median / p95 / p99 / max: " + spread.median.toFixed(3) + " / " + spread.p95.toFixed(3) + " / " + spread.p99.toFixed(3) + " / " + spread.max.toFixed(3),
+            "- Broker point size assumed: no",
+            "- Execution readiness: false",
+            ""
+          ].join("\n");
+          fs.writeFileSync(path.join(dir, "window-validation-report.md"), report);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+          console.log("PASS: cross-year provider validation and 100% M5 tick-spread coverage.");
+          NODE
+
+      - name: Run historical signal integration
+        run: node test-dukascopy-real-artifact-integration.js dukascopy-2025
+
+      - name: Replay unchanged baseline
+        run: node test-dukascopy-backtest-replay.js dukascopy-2025
+
+      - name: Generate descriptive trade diagnostics
+        run: node test-dukascopy-signal-diagnostics.js dukascopy-2025
+
+      - name: Run illustrative execution-cost sensitivity
+        run: node test-dukascopy-cost-sensitivity.js dukascopy-2025
+
+      - name: Upload 2025 data and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldguard-dukascopy-2025-${{ matrix.label }}
+          path: dukascopy-2025/
+          if-no-files-found: warn
+          retention-days: 14
