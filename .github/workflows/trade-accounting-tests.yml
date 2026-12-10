@@ -11,6 +11,8 @@ on:
       - "test-instrument-spec.js"
       - "backtest-accounting-bridge.js"
       - "test-backtest-accounting-bridge.js"
+      - "backtest-engine-v1.3.js"
+      - "test-backtest-engine-v1.3.js"
       - ".github/workflows/trade-accounting-tests.yml"
   workflow_dispatch:
 permissions:
@@ -30,3 +32,4 @@ jobs:
           node test-portfolio-ledger.js
           node test-instrument-spec.js
           node test-backtest-accounting-bridge.js
+          node test-backtest-engine-v1.3.js
