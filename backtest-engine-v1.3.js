@@ -818,6 +818,41 @@
     const grossReturnPercent = Number((totalGrossPnl / accountingConfig.startingEquity * 100).toFixed(8));
     const performanceStatus = "NET_ACCOUNT_CURRENCY_PNL";
 
+    // Independently rebuild the chronological portfolio from closed trades.
+    // The ledger must agree with the engine's cash-equity path before results
+    // can be labelled reconciled net performance.
+    const portfolioReconciliation = bridge.buildPortfolio(bridgeConfig, {
+      startingEquity: accountingConfig.startingEquity,
+      closedTrades: trades.map((trade, index) => ({
+        tradeId: index + 1,
+        direction: trade.direction,
+        entryTime: trade.entryTime,
+        exitTime: trade.exitTime,
+        entry: trade.entry,
+        exitPrice: trade.exitPrice,
+        lots: trade.lots,
+        totalCommission: trade.totalCommission,
+        commissionCurrency: costConfig.commissionCurrency,
+        plannedRiskCash: trade.plannedRiskCash
+      }))
+    });
+    if (!portfolioReconciliation.valid) {
+      return invalid("Portfolio ledger reconciliation failed: " + portfolioReconciliation.reason);
+    }
+    const ledger = portfolioReconciliation.portfolio;
+    const tolerance = 1e-6;
+    if (
+      Math.abs(ledger.endingEquity - equity) > tolerance ||
+      Math.abs(ledger.netProfit - totalNetPnl) > tolerance ||
+      ledger.tradeCount !== trades.length ||
+      ledger.wins !== statistics.wins ||
+      ledger.losses !== statistics.losses ||
+      ledger.breakEven !== statistics.breakEven ||
+      Math.abs(ledger.maxDrawdownPercent - maxDrawdown) > tolerance
+    ) {
+      return invalid("Engine and independent portfolio ledger do not reconcile");
+    }
+
     return {
 
       valid: true,
@@ -888,6 +923,18 @@
       startingEquity: accountingConfig.startingEquity,
       endingEquity: Number(equity.toFixed(8)),
       netProfitAccountCurrency: Number(totalNetPnl.toFixed(8)),
+      portfolioReconciliation: {
+        valid: true,
+        ledgerVersion: ledger.version,
+        endingEquity: ledger.endingEquity,
+        netProfit: ledger.netProfit,
+        tradeCount: ledger.tradeCount,
+        wins: ledger.wins,
+        losses: ledger.losses,
+        breakEven: ledger.breakEven,
+        maxDrawdownPercent: ledger.maxDrawdownPercent,
+        reconciledWithinTolerance: tolerance
+      },
       grossProfitAccountCurrency: Number(totalGrossPnl.toFixed(8)),
       accountCurrency: accountingConfig.accountCurrency,
       returnBasis: "COMPOUNDED_ACCOUNT_CURRENCY_NET_PNL_FROM_PER_TRADE_LOTS",
