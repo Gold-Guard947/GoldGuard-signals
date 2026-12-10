@@ -9,6 +9,8 @@ on:
       - "test-portfolio-ledger.js"
       - "instrument-spec.js"
       - "test-instrument-spec.js"
+      - "backtest-accounting-bridge.js"
+      - "test-backtest-accounting-bridge.js"
       - ".github/workflows/trade-accounting-tests.yml"
   workflow_dispatch:
 permissions:
@@ -27,3 +29,4 @@ jobs:
           node test-trade-accounting.js
           node test-portfolio-ledger.js
           node test-instrument-spec.js
+          node test-backtest-accounting-bridge.js
