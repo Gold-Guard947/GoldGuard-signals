@@ -1,0 +1,22 @@
+name: GoldGuard Risk Sizing Unit Tests
+on:
+  push:
+    branches: [strategy-family-dev-comparison]
+    paths:
+      - "risk-sizing.js"
+      - "test-risk-sizing.js"
+      - ".github/workflows/risk-sizing-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  risk-sizing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Run risk sizing and accounting safety tests
+        run: node test-risk-sizing.js
