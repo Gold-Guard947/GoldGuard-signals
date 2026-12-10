@@ -1,0 +1,27 @@
+"use strict";
+const assert=require("node:assert/strict");
+global.window=global;
+require("./instrument-spec.js");
+require("./trade-accounting.js");
+require("./portfolio-ledger.js");
+require("./execution-cost.js");
+const bridge=require("./backtest-accounting-bridge.js");
+let passed=0;function test(n,f){f();passed++;console.log("PASS: "+n);}
+const spec={broker:"ExampleBroker",account:"Demo",symbol:"XAUUSD",quoteCurrency:"USD",accountCurrency:"USD",tickValueCurrency:"USD",pointSize:.01,tickSize:.01,tickValuePerLotAccountCurrency:1,contractSize:100,volumeMin:.01,volumeMax:100,volumeStep:.01,digits:2,source:"Illustrative fixture only; not broker data",verifiedAt:"2026-01-01T00:00:00Z"};
+const config={spec,accountCurrency:"USD",commissionToAccountRate:1,executionCosts:{broker:"ExampleBroker",account:"Demo",symbol:"XAUUSD",pointSize:.01,spreadPoints:20,slippagePoints:1,commissionPerLot:3.5,commissionCurrency:"USD",commissionMode:"PER_SIDE",lots:.01}};
+const trade=(overrides={})=>({tradeId:"T1",direction:"BUY",entryTime:"2026.01.01 10:00:00",exitTime:"2026.01.01 10:30:00",entry:4000.21,exitPrice:4020,lots:.04,totalCommission:.28,commissionCurrency:"USD",plannedRiskCash:41.16,...overrides});
+test("bridge requires all accounting modules",()=>{assert.equal(bridge.create(config).valid,true);});
+test("bridge derives round-turn commission from per-side schedule",()=>assert.equal(bridge.create(config).commissionPerLotRoundTurn,7));
+test("BUY entry sizing includes Ask spread, slippage and commission",()=>{const r=bridge.sizeEntry(config,{direction:"BUY",equity:10000,riskPercent:.5,bidEntryPrice:4000,stopLossPrice:3990,entrySpreadPoints:20,stopSpreadPoints:20});assert.equal(r.valid,true);assert.equal(r.entryFillEstimate,4000.21);assert.equal(r.adverseStopFillEstimate,3989.99);assert.equal(r.lots,.04);assert.ok(r.estimatedAllInRiskCash<=50);});
+test("SELL entry sizing reconstructs Ask stop without double spread",()=>{const r=bridge.sizeEntry(config,{direction:"SELL",equity:10000,riskPercent:.5,bidEntryPrice:4000,stopLossPrice:4010,entrySpreadPoints:20,stopSpreadPoints:20});assert.equal(r.valid,true);assert.equal(r.entryFillEstimate,3999.99);assert.equal(r.adverseStopFillEstimate,4010.01);assert.equal(r.lots,.04);});
+test("settles closed trade into net account-currency P/L",()=>{const r=bridge.settleClosedTrade(config,trade());assert.equal(r.valid,true);assert.equal(r.grossPricePnlAccountCurrency,79.16);assert.equal(r.commissionAccountCurrency,.28);assert.equal(r.netPnlAccountCurrency,78.88);assert.ok(r.netR>0);});
+test("rejects legacy engine record without per-trade lots",()=>{const x=trade();delete x.lots;assert.equal(bridge.settleClosedTrade(config,x).valid,false);});
+test("rejects commission mismatch rather than double-counting",()=>assert.equal(bridge.settleClosedTrade(config,trade({totalCommission:.5})).valid,false));
+test("rejects missing commission currency",()=>assert.equal(bridge.settleClosedTrade(config,trade({commissionCurrency:null})).valid,false));
+test("rejects invalid chronology",()=>assert.equal(bridge.settleClosedTrade(config,trade({exitTime:"bad"})).valid,false));
+test("rejects mismatched broker specification",()=>assert.equal(bridge.create({...config,executionCosts:{...config.executionCosts,broker:"Other"}}).valid,false));
+test("rejects missing FX conversion",()=>assert.equal(bridge.create({...config,commissionToAccountRate:null}).valid,false));
+test("portfolio sorts trades chronologically and reconciles net equity",()=>{const a=trade({tradeId:"later",entryTime:"2026.01.01 11:00:00",exitTime:"2026.01.01 12:00:00",entry:4000,exitPrice:3990,direction:"BUY",lots:.04,totalCommission:.28,plannedRiskCash:40});const b=trade({tradeId:"earlier",entryTime:"2026.01.01 09:00:00",exitTime:"2026.01.01 09:30:00",entry:4000,exitPrice:4010,lots:.04,totalCommission:.28,plannedRiskCash:40});const r=bridge.buildPortfolio(config,{startingEquity:10000,closedTrades:[a,b]});assert.equal(r.valid,true);assert.equal(r.tradeAccounting[0].tradeId,"earlier");assert.equal(r.portfolio.tradeCount,2);assert.equal(r.portfolio.endingEquity,10039.44);});
+test("rejects portfolio when one trade lacks lots",()=>{const x=trade();delete x.lots;assert.equal(bridge.buildPortfolio(config,{startingEquity:10000,closedTrades:[x]}).valid,false);});
+test("ROUND_TURN schedule is not doubled",()=>{const c={...config,executionCosts:{...config.executionCosts,commissionMode:"ROUND_TURN",commissionPerLot:7}};assert.equal(bridge.create(c).commissionPerLotRoundTurn,7);});
+console.log("PASSED: "+passed+"; FAILED: 0; TOTAL: "+passed);
