@@ -38,6 +38,24 @@ jobs:
           - label: november-late-2026
             from: "2026-11-16"
             to: "2026-11-28"
+          - label: january-2025
+            from: "2025-01-06"
+            to: "2025-01-20"
+          - label: march-2025
+            from: "2025-03-03"
+            to: "2025-03-17"
+          - label: may-2025
+            from: "2025-05-05"
+            to: "2025-05-19"
+          - label: july-2025
+            from: "2025-07-07"
+            to: "2025-07-21"
+          - label: september-2025
+            from: "2025-09-01"
+            to: "2025-09-15"
+          - label: november-2025
+            from: "2025-11-03"
+            to: "2025-11-17"
     env:
       FROM_DATE: ${{ matrix.from }}
       TO_DATE: ${{ matrix.to }}
