@@ -8,6 +8,8 @@ test("SELL direction reverses price move",()=>assert.equal(ledger.calculate({...
 test("losing BUY includes commission",()=>{const r=ledger.calculate({...base,exitFillPrice:1999});assert.equal(r.netPnlAccountCurrency,-10.7);assert.equal(r.netOutcome,"LOSS");});
 test("cross-currency commission conversion",()=>assert.equal(ledger.calculate({...base,accountCurrency:"ZAR",commissionToAccountRate:18}).roundTurnCommissionAccountCurrency,12.6));
 test("commission deducted once",()=>assert.equal(ledger.calculate(base).assumptions.commissionDeductedOnce,true));
+test("zero commission leaves gross and net equal",()=>{const r=ledger.calculate({...base,commissionPerLotRoundTurn:0});assert.equal(r.grossPricePnlAccountCurrency,r.netPnlAccountCurrency);});
+test("commission can turn a small gross winner into a net loss",()=>{const r=ledger.calculate({...base,exitFillPrice:2000.05});assert.equal(r.grossPricePnlAccountCurrency,0.5);assert.equal(r.netOutcome,"LOSS");});
 test("flat trade loses commission",()=>assert.equal(ledger.calculate({...base,exitFillPrice:2000}).netPnlAccountCurrency,-.7));
 test("missing planned risk leaves net R unavailable",()=>{const x={...base};delete x.plannedRiskCash;assert.equal(ledger.calculate(x).netR,null);});
 for(const [n,p] of [["missing FX",{commissionToAccountRate:null}],["bad direction",{direction:"LONG"}],["zero lots",{lots:0}],["zero tick size",{tickSize:0}],["wrong same currency rate",{commissionToAccountRate:2}],["negative commission",{commissionPerLotRoundTurn:-1}],["invalid planned risk",{plannedRiskCash:0}],["missing fill",{entryFillPrice:null}]])test("rejects "+n,()=>assert.equal(ledger.calculate({...base,...p}).valid,false));
