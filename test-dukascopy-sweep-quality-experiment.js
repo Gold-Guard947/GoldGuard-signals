@@ -7,6 +7,7 @@ const dir = process.argv[2] || "dukascopy-window";
 const selectedThreshold = Number(process.env.MIN_M15_SWEEP_DEPTH_ATR || "0.20");
 if (!Number.isFinite(selectedThreshold) || selectedThreshold < 0) throw new Error("Invalid MIN_M15_SWEEP_DEPTH_ATR");
 const thresholds = [0, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.80, 1.00];
+const runFullSweep = process.env.RUN_THRESHOLD_SWEEP !== "false";
 
 global.window = global;
 const dukascopy = require("./dukascopy-adapter.js");
@@ -125,7 +126,7 @@ integration.analyze = originalAnalyze;
 const baselineResult = global.GoldGuardBacktest.run(JSON.parse(JSON.stringify(baseInput)));
 assert.equal(baselineResult.valid, true, baselineResult.reason);
 const baseline = metrics(baselineResult);
-const thresholdSweep = thresholds.map(runAtThreshold);
+const thresholdSweep = runFullSweep ? thresholds.map(runAtThreshold) : [runAtThreshold(selectedThreshold)];
 const selected = thresholdSweep.find(x => x.thresholdAtr === selectedThreshold) || runAtThreshold(selectedThreshold);
 
 const report = {
@@ -150,11 +151,13 @@ const report = {
     brokerPointSizeAssumed: false,
     executionReadiness: false,
     productionSignalEngineChanged: false,
-    independentInputClonePerRun: true
+    independentInputClonePerRun: true,
+    fullThresholdSweepEnabled: runFullSweep
   },
   interpretation: [
     "Each threshold was replayed from a fresh deep-cloned copy of the same historical input.",
     "Threshold sweep is descriptive sensitivity analysis, not proof of an optimal threshold.",
+    "When RUN_THRESHOLD_SWEEP=false, only the pre-registered candidate threshold is evaluated alongside the unchanged baseline.",
     "Do not select a threshold using the same periods later presented as out-of-sample validation.",
     "A higher win rate is insufficient without enough trades, positive net returns, controlled drawdown, realistic costs and independent validation.",
     "Zero slippage and commission are placeholders; historical news filtering was not applied.",
@@ -184,6 +187,6 @@ const md = [
 ].join("\n");
 fs.writeFileSync(path.join(dir, "sweep-quality-experiment.md"), md + "\n");
 fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY || path.join(dir, "sweep-quality-experiment.md"), md + "\n");
-console.log("PASS: threshold sensitivity replay completed with independent input clones.");
+console.log("PASS: " + (runFullSweep ? "threshold sensitivity sweep" : "pre-registered single-candidate holdout") + " completed with independent input clones.");
 console.log("Baseline: " + baseline.trades + " trades, " + baseline.winRatePercent + "% wins.");
 for (const x of thresholdSweep) console.log("Threshold " + x.thresholdAtr.toFixed(2) + " ATR: " + x.wins + "W/" + x.losses + "L from " + x.trades + " trades.");
