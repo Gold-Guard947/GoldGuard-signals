@@ -1,0 +1,23 @@
+"use strict";
+const assert=require("node:assert/strict");
+const ledger=require("./trade-accounting.js");
+let passed=0;
+function test(name,fn){fn();passed++;console.log("PASS: "+name);}
+const base={direction:"BUY",entryFillPrice:2000,exitFillPrice:2010,lots:0.1,tickSize:0.01,tickValuePerLotAccountCurrency:1,commissionPerLotRoundTurn:7,commissionCurrency:"USD",accountCurrency:"USD",commissionToAccountRate:1,plannedRiskCash:100};
+test("module is historical-only",()=>{assert.equal(ledger.version,"1.0");assert.match(ledger.mode,/HISTORICAL/);});
+test("BUY gross P/L and round-turn commission reconcile",()=>{const r=ledger.calculate(base);assert.equal(r.valid,true);assert.equal(r.ticks,1000);assert.equal(r.grossPricePnlAccountCurrency,100);assert.equal(r.roundTurnCommissionAccountCurrency,0.7);assert.equal(r.netPnlAccountCurrency,99.3);assert.equal(r.netR,0.993);});
+test("SELL profit uses reversed price direction",()=>{const r=ledger.calculate({...base,direction:"SELL",entryFillPrice:2010,exitFillPrice:2000});assert.equal(r.netPnlAccountCurrency,99.3);});
+test("losing BUY subtracts commission from negative gross P/L",()=>{const r=ledger.calculate({...base,exitFillPrice:1999});assert.equal(r.grossPricePnlAccountCurrency,-10);assert.equal(r.netPnlAccountCurrency,-10.7);assert.equal(r.netOutcome,"LOSS");});
+test("cross-currency commission converts explicitly",()=>{const r=ledger.calculate({...base,accountCurrency:"ZAR",commissionToAccountRate:18});assert.equal(r.roundTurnCommissionAccountCurrency,12.6);assert.equal(r.netPnlAccountCurrency,87.4);});
+test("commission is deducted exactly once as round turn",()=>{const r=ledger.calculate(base);assert.equal(r.assumptions.commissionDeductedOnce,true);assert.equal(r.roundTurnCommissionAccountCurrency,0.7);});
+test("zero price move is net loss when commission applies",()=>{const r=ledger.calculate({...base,exitFillPrice:2000});assert.equal(r.netOutcome,"LOSS");assert.equal(r.netPnlAccountCurrency,-0.7);});
+test("missing planned risk keeps net R unavailable",()=>{const x={...base};delete x.plannedRiskCash;assert.equal(ledger.calculate(x).netR,null);});
+test("rejects missing conversion rate",()=>{const x={...base};delete x.commissionToAccountRate;assert.equal(ledger.calculate(x).valid,false);});
+test("rejects invalid direction",()=>{assert.equal(ledger.calculate({...base,direction:"LONG"}).valid,false);});
+test("rejects zero lots",()=>{assert.equal(ledger.calculate({...base,lots:0}).valid,false);});
+test("rejects zero tick size",()=>{assert.equal(ledger.calculate({...base,tickSize:0}).valid,false);});
+test("same-currency rate must be one",()=>{assert.equal(ledger.calculate({...base,commissionToAccountRate:2}).valid,false);});
+test("rejects negative commission",()=>{assert.equal(ledger.calculate({...base,commissionPerLotRoundTurn:-1}).valid,false);});
+test("rejects invalid planned risk",()=>{assert.equal(ledger.calculate({...base,plannedRiskCash:0}).valid,false);});
+test("fill price includes spread and slippage by contract",()=>{const r=ledger.calculate(base);assert.equal(r.assumptions.fillsIncludeSpreadAndSlippage,true);});
+console.log("PASSED: "+passed+"; FAILED: 0; TOTAL: "+passed);
