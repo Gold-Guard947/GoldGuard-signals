@@ -462,6 +462,7 @@
         netPnlAccountCurrency: settled.netPnlAccountCurrency,
         grossOutcome: settled.grossPricePnlAccountCurrency > 0 ? "WIN" : settled.grossPricePnlAccountCurrency < 0 ? "LOSS" : "BREAK_EVEN",
         plannedRiskCash: settled.plannedRiskCash,
+        requestedRiskCash: trade.requestedRiskCash,
         lots: trade.lots,
         profitPercent: Number(profitPercent.toFixed(8)),
 
