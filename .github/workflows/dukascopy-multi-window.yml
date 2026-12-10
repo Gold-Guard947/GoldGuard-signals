@@ -12,6 +12,7 @@ on:
       - "test-dukascopy-sweep-quality-experiment.js"
       - "test-dukascopy-signal-diagnostics.js"
       - "test-dukascopy-cost-sensitivity.js"
+      - "test-dukascopy-market-regime-intelligence.js"
       - "dukascopy-adapter.js"
       - "dukascopy-historical-bridge.js"
       - "data-adapter.js"
@@ -33,6 +34,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - label: may-2026
+            from_date: "2026-05-04"
+            to_date: "2026-05-16"
+          - label: june-2026
+            from_date: "2026-06-01"
+            to_date: "2026-06-13"
+          - label: july-2026
+            from_date: "2026-07-06"
+            to_date: "2026-07-18"
           - label: august-2026
             from_date: "2026-08-03"
             to_date: "2026-08-15"
