@@ -5,6 +5,8 @@ on:
     paths:
       - "trade-accounting.js"
       - "test-trade-accounting.js"
+      - "portfolio-ledger.js"
+      - "test-portfolio-ledger.js"
       - ".github/workflows/trade-accounting-tests.yml"
   workflow_dispatch:
 permissions:
@@ -19,4 +21,6 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Run trade accounting reconciliation tests
-        run: node test-trade-accounting.js
+        run: |
+          node test-trade-accounting.js
+          node test-portfolio-ledger.js
