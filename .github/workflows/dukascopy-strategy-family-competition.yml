@@ -1,7 +1,7 @@
 name: GoldGuard XAUUSD Strategy Family Competition
 on:
   push:
-    branches: [provider-proof-dukascopy]
+    branches: [strategy-family-dev-comparison]
     paths:
       - ".github/workflows/dukascopy-strategy-family-competition.yml"
       - "test-dukascopy-strategy-family-competition.js"
