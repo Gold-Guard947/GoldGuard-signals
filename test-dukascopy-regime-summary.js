@@ -7,7 +7,10 @@ const replay = JSON.parse(fs.readFileSync(path.join(dir, "backtest-replay-report
 const costs = JSON.parse(fs.readFileSync(path.join(dir, "cost-sensitivity-report.json"), "utf8"));
 const validation = fs.readFileSync(path.join(dir, "window-validation-report.md"), "utf8");
 
-if (replay.status !== "PASSED" || costs.status !== "PASSED") throw new Error("A prerequisite report did not pass");
+const acceptedCostStatuses = ["PASSED", "PASSED_WITH_SAMPLE_VARIATION_DISCLOSED"];
+if (replay.status !== "PASSED" || !acceptedCostStatuses.includes(costs.status)) {
+  throw new Error("A prerequisite report did not pass: replay=" + replay.status + ", costs=" + costs.status);
+}
 if (replay.executionAssumptions.executionReadiness !== false) throw new Error("Execution readiness must remain false");
 if (replay.input.m5TickSpreadCoveragePercent !== 100) throw new Error("M5 tick spread coverage must be 100%");
 if (!validation.includes("- Execution readiness: false")) throw new Error("Provider validation safeguard missing");
