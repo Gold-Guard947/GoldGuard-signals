@@ -18,4 +18,7 @@ test("rejects zero stop distance",()=>assert.equal(sizing.calculatePositionSize(
 test("caps volume at verified maximum",()=>{const x={...spec,volumeMax:.03};const r=sizing.calculatePositionSize({...base,equity:100000,riskPercent:1,spec:x});assert.equal(r.valid,true);assert.equal(r.lots,.03);assert.ok(r.estimatedAllInRiskCash<=r.requestedRiskCash);});
 test("requires commission conversion metadata",()=>assert.equal(sizing.calculatePositionSize({...base,commissionToAccountRate:null}).valid,false));
 test("same-currency commission requires conversion rate one",()=>assert.equal(sizing.calculatePositionSize({...base,commissionToAccountRate:2}).valid,false));
+
+test("converts round-turn commission into account currency before sizing",()=>{const zspec={...spec,accountCurrency:"ZAR",tickValueCurrency:"ZAR",tickValuePerLotAccountCurrency:18};const r=sizing.calculatePositionSize({...base,equity:1000000,accountCurrency:"ZAR",spec:zspec,commissionCurrency:"USD",commissionToAccountRate:18});assert.equal(r.valid,true);assert.equal(r.estimatedCommissionCash,34.02);assert.ok(r.estimatedAllInRiskCash<=r.requestedRiskCash);});
+test("zero commission remains valid when currency conversion is explicitly supplied",()=>{const r=sizing.calculatePositionSize({...base,commissionPerLotRoundTurn:0});assert.equal(r.valid,true);assert.equal(r.estimatedCommissionCash,0);});
 console.log("PASSED: "+passed+"; FAILED: 0; TOTAL: "+passed);
