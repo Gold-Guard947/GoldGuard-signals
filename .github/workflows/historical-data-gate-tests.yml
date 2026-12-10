@@ -1,0 +1,25 @@
+name: GoldGuard Historical Data Gate Tests
+on:
+  push:
+    branches: [trade-accounting-research]
+    paths:
+      - "historical-data-gate.js"
+      - "test-historical-data-gate.js"
+      - "data-adapter.js"
+      - "historical-data-validator-v2.0.js"
+      - "instrument-spec.js"
+      - ".github/workflows/historical-data-gate-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical-data-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Run historical data preflight tests
+        run: node test-historical-data-gate.js
