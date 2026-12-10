@@ -6,7 +6,7 @@ const base={equity:10000,riskPercent:.5,entryFillPrice:4000.2,stopLossFillPrice:
 test("historical-only sizing module",()=>assert.match(sizing.mode,/HISTORICAL/));
 test("valid explicit instrument metadata accepted",()=>assert.equal(sizing.validate(spec).valid,true));
 test("0.5% sizing includes stop cash risk and round-turn commission",()=>{const r=sizing.calculatePositionSize(base);assert.equal(r.valid,true);assert.equal(r.requestedRiskCash,50);assert.equal(r.lots,.04);assert.equal(r.estimatedPriceRiskCash,40);assert.equal(r.estimatedCommissionCash,.28);assert.ok(r.estimatedAllInRiskCash<=50);});
-test("volume rounds down to step and stays inside all-in risk cap",()=>{const r=sizing.calculatePositionSize({...base,stopLossFillPrice:3991.2});assert.equal(r.valid,true);assert.equal(r.lots,.04);assert.ok(r.estimatedAllInRiskCash<=r.requestedRiskCash);});
+test("volume rounds down to step and stays inside all-in risk cap",()=>{const r=sizing.calculatePositionSize({...base,stopLossFillPrice:3991.2});assert.equal(r.valid,true);assert.equal(r.lots,.05);assert.ok(r.estimatedAllInRiskCash<=r.requestedRiskCash);});
 test("rejects absent contract metadata",()=>{const x={...spec};delete x.contractSize;assert.equal(sizing.validate(x).valid,false);});
 test("rejects absent tick value",()=>{const x={...spec};delete x.tickValuePerLotAccountCurrency;assert.equal(sizing.validate(x).valid,false);});
 test("rejects tick value not in account currency",()=>assert.equal(sizing.validate({...spec,tickValueCurrency:"EUR"}).valid,false));
