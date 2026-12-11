@@ -31,6 +31,10 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   const good = [candle("2026.10.26 00:00:00"), candle("2026.10.26 01:00:00")];
   let result = await fetchResult(frames(good));
   assert.equal(result.valid, true, "valid candles pass");
+  assert.equal(result.quality.timestampBasis, "BROKER_SERVER_TIME");
+  assert.equal(result.quality.utcOffset, "UNVERIFIED");
+  assert.equal(result.quality.daylightSavingRules, "UNVERIFIED");
+  assert.equal(result.quality.sessionBasedAnalysisReady, false);
 
   result = await fetchResult(frames([candle("2026.10.26 00:00:00", { Spread: undefined, TickVolume: undefined })]));
   assert.equal(result.valid, true);
@@ -141,7 +145,7 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(capped.valid, false);
   assert.match(capped.reason, /2,000-row preview cap/);
 
-  console.log("PASSED: 17");
+  console.log("PASSED: 18");
   console.log("FAILED: 0");
-  console.log("TOTAL: 17");
+  console.log("TOTAL: 18");
 })().catch(error => { console.error(error); process.exitCode = 1; });
