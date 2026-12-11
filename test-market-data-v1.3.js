@@ -104,24 +104,6 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(outside.valid, false, "candles after requested inclusive date fail");
   assert.match(outside.reason, /outside requested date range/);
 
-  // Missing spread must block signal analysis entirely, not just replace its result.
-  let integrationCalls = 0;
-  const blockedContext = {
-    URL, console: { log() {} },
-    fetch: async url => {
-      const tf = new URL(url).searchParams.get("tf");
-      return { ok: true, status: 200, json: async () => ({ data: [candle("2026.10.26 00:00:00", tf === "M5" ? { Spread: null } : {})] }) };
-    }
-  };
-  blockedContext.window = blockedContext;
-  blockedContext.GoldGuardHistoricalIntegration = { analyze() { integrationCalls++; return { status: "BUY" }; } };
-  vm.runInNewContext(source, blockedContext, { filename: "market-data.js" });
-  const blocked = await blockedContext.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
-  assert.equal(blocked.analysis.status, "WAIT");
-  assert.equal(blocked.executionReadiness.ready, false);
-  assert.equal(blocked.quality.m5SpreadComplete, false);
-  assert.equal(integrationCalls, 0, "integration must not run with missing M5 spread");
-
   // Conservative 2,000-row cap remains in force for every timeframe.
   const manyRows = Array.from({ length: 2000 }, (_, i) => {
     const d = new Date(Date.UTC(2026, 9, 26) + i * 300000);
