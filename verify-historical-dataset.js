@@ -9,7 +9,9 @@ function sha256(buffer){
  return crypto.createHash("sha256").update(buffer).digest("hex");
 }
 function verify(buffer,expected){
- if(typeof expected!=="string"||!/^[a-f0-9]{64}$/i.test(expected))return{valid:false,reason:"Expected SHA-256 must be exactly 64 hexadecimal characters"};
+ if(typeof expected!=="string"||!/^[a-f0-9]{64}$/i.test(expected)){
+  return{valid:false,status:"FAIL",algorithm:"SHA-256",reason:"Expected SHA-256 must be exactly 64 hexadecimal characters"};
+ }
  const actual=sha256(buffer);
  const matches=actual.toLowerCase()===expected.toLowerCase();
  return{valid:matches,status:matches?"PASS":"FAIL",algorithm:"SHA-256",expected:expected.toLowerCase(),actual};
