@@ -79,6 +79,18 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(preview.candidateAnalysis, undefined, "unqualified candidate is not exposed");
   assert.equal(integrationCalls, 0, "signal integration must not run when M5 spread is missing");
 
+  // A complete spread series alone must not mark execution fully ready.
+  const completeSpreadContext = {
+    URL, console: { log() {} },
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ data: [candle("2026.10.26 00:00:00")] }) })
+  };
+  completeSpreadContext.window = completeSpreadContext;
+  completeSpreadContext.GoldGuardHistoricalIntegration = { analyze: () => ({ status: "WAIT", reason: "test" }) };
+  vm.runInNewContext(source, completeSpreadContext, { filename: "market-data.js" });
+  const completeSpreadPreview = await completeSpreadContext.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
+  assert.equal(completeSpreadPreview.quality.m5SpreadComplete, true);
+  assert.equal(completeSpreadPreview.executionReadiness.ready, false, "spread presence alone is not full execution readiness");
+
   const many = Array.from({ length: 2000 }, (_, i) => {
     const d = new Date(Date.UTC(2026, 9, 26, 0, i * 5));
     const pad = n => String(n).padStart(2, "0");
