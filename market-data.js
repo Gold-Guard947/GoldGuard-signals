@@ -1,5 +1,5 @@
 /*
- GOLDGUARD MARKET DATA V1.3
+ GOLDGUARD MARKET DATA V1.4
  Historical XAUUSD market-data connection.
  Provider: AlgoSpecial | Timeframes: H1, M15, M5
  Historical data only. No live feed, fabricated prices, or trade execution.
@@ -118,6 +118,10 @@
         valid: true,
         data: { symbol: "XAUUSD", h1: rows[0], m15: rows[1], m5: rows[2], newsBlocked },
         quality: {
+          timestampBasis: "BROKER_SERVER_TIME",
+          utcOffset: "UNVERIFIED",
+          daylightSavingRules: "UNVERIFIED",
+          sessionBasedAnalysisReady: false,
           chronological: true,
           duplicateTimestamps: 0,
           missingSpreadCandles,
@@ -168,7 +172,7 @@
   }
 
   window.GoldGuardMarketData = Object.freeze({
-    fetchHistorical, fetchAndAnalyze, version: "1.3", mode: "HISTORICAL DATA ONLY"
+    fetchHistorical, fetchAndAnalyze, version: "1.4", mode: "HISTORICAL DATA ONLY"
   });
-  if (window.console && typeof window.console.log === "function") window.console.log("GoldGuard Market Data V1.3 loaded.");
+  if (window.console && typeof window.console.log === "function") window.console.log("GoldGuard Market Data V1.4 loaded.");
 })();
