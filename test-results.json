@@ -1,16 +1,16 @@
 {
   "project": "GoldGuard",
   "reportVersion": "1.1",
-  "generatedAt": "2026-12-10T09:37:16.764Z",
-  "commit": "6867a98bf5fd6e36ef1bac07c94bf950ad254816",
-  "workflowRunId": "48516356980",
-  "workflowRunNumber": "142",
+  "generatedAt": "2026-12-11T20:14:13.933Z",
+  "commit": "aab7ef4385de086e49f5a5d12ecae9ab6a84a655",
+  "workflowRunId": "48866622587",
+  "workflowRunNumber": "143",
   "mode": "HISTORICAL TESTING ONLY",
   "status": "PASSED",
   "summary": {
-    "passed": 200,
+    "passed": 206,
     "failed": 0,
-    "total": 200,
+    "total": 206,
     "suitesPassed": 13,
     "suitesFailed": 0,
     "suitesIncomplete": 0
@@ -111,9 +111,9 @@
       "name": "Market Data Integrity V1.3",
       "log": "market-data-v1.3-test.log",
       "status": "PASSED",
-      "passed": 11,
+      "passed": 17,
       "failed": 0,
-      "total": 11,
+      "total": 17,
       "error": null
     },
     {
