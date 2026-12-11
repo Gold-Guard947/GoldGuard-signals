@@ -1,4 +1,4 @@
-/* GoldGuard Historical Data Preflight Gate V1.0
+/* GoldGuard Historical Data Preflight Gate V1.1
  * Rejects unverified source semantics before any historical replay.
  * Does not fetch, repair, infer, or fabricate market data.
  */
@@ -6,7 +6,7 @@
   "use strict";
   const finite=x=>typeof x==="number"&&Number.isFinite(x);
   const positive=x=>finite(x)&&x>0;
-  const invalid=reason=>({valid:false,status:"BLOCKED",version:"1.0",mode:"HISTORICAL DATA PREFLIGHT ONLY",reason});
+  const invalid=reason=>({valid:false,status:"BLOCKED",version:"1.1",mode:"HISTORICAL DATA PREFLIGHT ONLY",reason});
   const intervals={H1:3600000,M15:900000,M5:300000};
   function validate(manifest,datasets,spec){
     const adapter=root.GoldGuardDataAdapter;
@@ -18,7 +18,7 @@
     const checkedSpec=specApi.validate(spec);
     if(!checkedSpec.valid)return invalid("Instrument specification: "+checkedSpec.reason);
     if(!manifest||typeof manifest!=="object")return invalid("Source manifest is required");
-    const required=["provider","sourceFeed","symbol","sourceUrl","documentationUrl","sourceTimezone","normalizedTimezone","timestampSemantics","timestampConversionMethod","priceBasis","spreadUnit","rawDataSha256","retrievedAt"];
+    const required=["provider","sourceFeed","symbol","sourceUrl","documentationUrl","sourceTimezone","normalizedTimezone","timestampSemantics","timestampConversionMethod","priceBasis","spreadUnit","rawDataSha256","rawDataSha256Actual","retrievedAt"];
     for(const key of required)if(typeof manifest[key]!=="string"||!manifest[key].trim())return invalid("Missing source manifest field: "+key);
     if(manifest.symbol!==spec.symbol)return invalid("Dataset symbol does not match verified instrument specification");
     if(manifest.normalizedTimezone!=="UTC")return invalid("All timestamps must be normalized to UTC before replay");
@@ -28,7 +28,9 @@
     if(manifest.spreadUnit!=="POINTS")return invalid("Historical M5 spread unit must be explicitly verified as broker points");
     if(!positive(manifest.spreadPointSize)||manifest.spreadPointSize!==spec.pointSize)return invalid("Spread point-size conversion does not match the verified instrument specification");
     if(!/^https:\/\//i.test(manifest.sourceUrl)||!/^https:\/\//i.test(manifest.documentationUrl))return invalid("Source and documentation URLs must be HTTPS references");
-    if(!/^[a-f0-9]{64}$/i.test(manifest.rawDataSha256))return invalid("Raw dataset SHA-256 fingerprint is required");
+    if(!/^[a-f0-9]{64}$/i.test(manifest.rawDataSha256))return invalid("Expected raw dataset SHA-256 fingerprint is required");
+    if(!/^[a-f0-9]{64}$/i.test(manifest.rawDataSha256Actual))return invalid("Actual raw dataset SHA-256 from byte-level verification is required");
+    if(manifest.rawDataSha256Actual.toLowerCase()!==manifest.rawDataSha256.toLowerCase())return invalid("Raw dataset SHA-256 verification failed: actual bytes do not match the expected fingerprint");
     if(!Number.isFinite(Date.parse(manifest.retrievedAt)))return invalid("Dataset retrieval timestamp is invalid");
     if(!datasets||typeof datasets!=="object")return invalid("H1, M15 and M5 datasets are required");
     const normalized={},coverage={};
@@ -58,18 +60,18 @@
     );
     if(end<=start)return invalid("H1, M15 and M5 datasets do not share a common time interval");
     return{
-      valid:true,status:"PASS",version:"1.0",mode:"HISTORICAL DATA PREFLIGHT ONLY",
+      valid:true,status:"PASS",version:"1.1",mode:"HISTORICAL DATA PREFLIGHT ONLY",
       symbol:manifest.symbol,provider:manifest.provider,sourceFeed:manifest.sourceFeed,
       priceBasis:"BID",normalizedTimezone:"UTC",timestampSemantics:"CANDLE_OPEN",
       spreadUnit:"POINTS",spreadPointSize:manifest.spreadPointSize,
-      rawDataSha256:manifest.rawDataSha256,coverage:coverage,
+      rawDataSha256:manifest.rawDataSha256.toLowerCase(),rawDataFingerprintStatus:"PASS_RECORDED_BYTE_LEVEL_MATCH",coverage:coverage,
       commonCoverage:{startTimestampMs:start,endTimestampMs:end},
       datasets:normalized,
       warnings:["Gap inspection is not performed by this preflight because provider-specific market closures must be configured separately.","A PASS confirms declared metadata and structural checks; it does not prove feed equivalence to a broker or execution realism."],
       replayEnabled:false
     };
   }
-  const api={version:"1.0",mode:"HISTORICAL DATA PREFLIGHT ONLY",validate};
+  const api={version:"1.1",mode:"HISTORICAL DATA PREFLIGHT ONLY",validate};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.GoldGuardHistoricalDataGate=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
