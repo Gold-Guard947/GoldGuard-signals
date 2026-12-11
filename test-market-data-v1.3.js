@@ -136,7 +136,7 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(capped.valid, false);
   assert.match(capped.reason, /2,000-row preview cap/);
 
-  console.log("PASSED: 14");
+  console.log("PASSED: 15");
   console.log("FAILED: 0");
-  console.log("TOTAL: 14");
+  console.log("TOTAL: 15");
 })().catch(error => { console.error(error); process.exitCode = 1; });
