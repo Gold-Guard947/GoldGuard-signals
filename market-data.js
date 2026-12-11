@@ -161,7 +161,7 @@
     return {
       valid: true,
       analysis: integration.analyze(fetched.data),
-      executionReadiness: { ready: true, reason: "M5 spread is present; cost configuration still requires separate validation." },
+      executionReadiness: { ready: false, reason: "M5 spread is present, but broker-specific costs and feed equivalence still require validation." },
       quality: fetched.quality,
       mode: "HISTORICAL DATA ONLY"
     };
