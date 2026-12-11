@@ -63,7 +63,7 @@
       const timestampMs = parseTimestamp(c.Timestamp);
       if (timestampMs === null) throw new Error(tf + " invalid timestamp at candle " + i);
       // Compare provider calendar dates without assuming naive server timestamps are UTC.
-      const candleDate = c.Timestamp.slice(0, 10).replace(/\\./g, "-");
+      const candleDate = c.Timestamp.slice(0, 10).replaceAll(".", "-");
       if (candleDate < from || candleDate > to) throw new Error(tf + " timestamp outside requested date range at candle " + i);
       if (previous !== null && timestampMs <= previous) throw new Error(tf + " timestamps must be unique and strictly chronological");
 
