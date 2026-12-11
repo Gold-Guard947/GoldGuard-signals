@@ -87,7 +87,60 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   const limited = await fetchResult({ H1: good, M15: good, M5: many });
   assert.equal(limited.valid, false, "conservative preview row cap must be enforced");
   assert.match(limited.reason, /2,000-row preview cap/);
-  console.log("PASSED: 11");
+
+  // Requested date boundaries: reject records before and after the inclusive request.
+  const outsideContext = {
+    URL, console: { log() {} },
+    fetch: async url => {
+      const tf = new URL(url).searchParams.get("tf");
+      return { ok: true, status: 200, json: async () => ({ data: [candle(tf === "M5" ? "2026.10.28 00:00:00" : "2026.10.26 00:00:00")] }) };
+    }
+  };
+  outsideContext.window = outsideContext;
+  vm.runInNewContext(source, outsideContext, { filename: "market-data.js" });
+  const outside = await outsideContext.GoldGuardMarketData.fetchHistorical("2026-10-26", "2026-10-27", false);
+  assert.equal(outside.valid, false, "candles after requested inclusive date fail");
+  assert.match(outside.reason, /outside requested date range/);
+
+  // Missing spread must block signal analysis entirely, not just replace its result.
+  let integrationCalls = 0;
+  const blockedContext = {
+    URL, console: { log() {} },
+    fetch: async url => {
+      const tf = new URL(url).searchParams.get("tf");
+      return { ok: true, status: 200, json: async () => ({ data: [candle("2026.10.26 00:00:00", tf === "M5" ? { Spread: null } : {})] }) };
+    }
+  };
+  blockedContext.window = blockedContext;
+  blockedContext.GoldGuardHistoricalIntegration = { analyze() { integrationCalls++; return { status: "BUY" }; } };
+  vm.runInNewContext(source, blockedContext, { filename: "market-data.js" });
+  const blocked = await blockedContext.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
+  assert.equal(blocked.analysis.status, "WAIT");
+  assert.equal(blocked.executionReadiness.ready, false);
+  assert.equal(blocked.quality.m5SpreadComplete, false);
+  assert.equal(integrationCalls, 0, "integration must not run with missing M5 spread");
+
+  // Conservative 2,000-row cap remains in force for every timeframe.
+  const manyRows = Array.from({ length: 2000 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 9, 26) + i * 300000);
+    const pad = n => String(n).padStart(2, "0");
+    return candle(d.getUTCFullYear() + "." + pad(d.getUTCMonth()+1) + "." + pad(d.getUTCDate()) + " " +
+      pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds()));
+  });
+  const capContext = {
+    URL, console: { log() {} },
+    fetch: async url => {
+      const tf = new URL(url).searchParams.get("tf");
+      return { ok: true, status: 200, json: async () => ({ data: tf === "M5" ? manyRows : [candle("2026.10.26 00:00:00")] }) };
+    }
+  };
+  capContext.window = capContext;
+  vm.runInNewContext(source, capContext, { filename: "market-data.js" });
+  const capped = await capContext.GoldGuardMarketData.fetchHistorical("2026-10-26", "2026-10-27", false);
+  assert.equal(capped.valid, false);
+  assert.match(capped.reason, /2,000-row preview cap/);
+
+  console.log("PASSED: 14");
   console.log("FAILED: 0");
   console.log("TOTAL: 11");
 })().catch(error => { console.error(error); process.exitCode = 1; });
