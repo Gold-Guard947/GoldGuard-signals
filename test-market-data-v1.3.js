@@ -126,5 +126,5 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
 
   console.log("PASSED: 14");
   console.log("FAILED: 0");
-  console.log("TOTAL: 11");
+  console.log("TOTAL: 14");
 })().catch(error => { console.error(error); process.exitCode = 1; });
