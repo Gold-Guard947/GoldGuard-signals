@@ -8,9 +8,8 @@
   "use strict";
   const API_URL = "https://www.algospecial.com/api/ohlc.php";
   const TIMEFRAMES = ["H1", "M15", "M5"];
-  const MAX_ROWS = { H1: 744, M15: 2976, M5: 8928 };
-  // The API overview documents a 2,000-row preview cap. Other provider pages
-  // mention a higher limit, so enforce the stricter cap until clarified.
+  // Provider documentation is inconsistent about larger limits. Keep the
+  // conservative 2,000-row cap for every timeframe until clarified.
   const MAX_PREVIEW_ROWS = 2000;
 
   function validCalendarDate(value) {
@@ -50,9 +49,8 @@
     return n;
   }
 
-  function validateCandles(candles, tf) {
+  function validateCandles(candles, tf, from, to) {
     if (!Array.isArray(candles) || candles.length === 0) throw new Error(tf + " data missing");
-    if (candles.length > MAX_ROWS[tf]) throw new Error(tf + " exceeds safe timeframe row limit of " + MAX_ROWS[tf]);
     if (candles.length >= MAX_PREVIEW_ROWS) {
       throw new Error(tf + " reached the conservative 2,000-row preview cap; narrow the date range to avoid relying on a potentially truncated response.");
     }
@@ -64,6 +62,9 @@
       if (!c || typeof c !== "object" || Array.isArray(c)) throw new Error(tf + " invalid candle at index " + i);
       const timestampMs = parseTimestamp(c.Timestamp);
       if (timestampMs === null) throw new Error(tf + " invalid timestamp at candle " + i);
+      // Compare provider calendar dates without assuming naive server timestamps are UTC.
+      const candleDate = c.Timestamp.slice(0, 10).replaceAll(".", "-");
+      if (candleDate < from || candleDate > to) throw new Error(tf + " timestamp outside requested date range at candle " + i);
       if (previous !== null && timestampMs <= previous) throw new Error(tf + " timestamps must be unique and strictly chronological");
 
       const prices = {};
@@ -101,7 +102,7 @@
     if (!response || !response.ok) throw new Error(tf + " request failed: HTTP " + (response ? response.status : "unknown"));
     const payload = await response.json();
     if (!payload || !Array.isArray(payload.data)) throw new Error(tf + " invalid API response");
-    return validateCandles(payload.data, tf);
+    return validateCandles(payload.data, tf, from, to);
   }
 
   async function fetchHistorical(from, to, newsBlocked) {
@@ -121,6 +122,7 @@
           duplicateTimestamps: 0,
           missingSpreadCandles,
           missingTickVolumeCandles,
+          m5SpreadComplete: rows[2].every(c => c.Spread !== null),
           spreadPolicy: "MISSING VALUES PRESERVED; NEVER DEFAULTED TO ZERO"
         },
         mode: "HISTORICAL DATA ONLY"
@@ -133,20 +135,17 @@
   async function fetchAndAnalyze(from, to, newsBlocked) {
     const fetched = await fetchHistorical(from, to, newsBlocked);
     if (!fetched.valid) return fetched;
-    const integration = window.GoldGuardHistoricalIntegration;
-    if (!integration || typeof integration.analyze !== "function") {
-      return { valid: false, reason: "Historical integration missing", mode: "HISTORICAL DATA ONLY" };
-    }
-    const candidateAnalysis = integration.analyze(fetched.data);
-    const missingM5Spread = fetched.data.m5.some(candle => candle.Spread === null);
-    if (missingM5Spread) {
+    // Missing execution spread is a hard WAIT gate. Do not call the signal
+    // integration at all, so an unqualified candidate cannot leak downstream.
+    if (fetched.data.m5.some(candle => candle.Spread === null)) {
       return {
         valid: true,
         analysis: {
           status: "WAIT",
-          reason: "Historical M5 spread is missing; execution-cost readiness cannot be verified."
+          reason: "M5 historical spread is missing; signal preview withheld until execution costs can be verified.",
+          mode: "HISTORICAL DATA ONLY",
+          symbol: fetched.data.symbol
         },
-        candidateAnalysis,
         executionReadiness: {
           ready: false,
           reason: "One or more M5 candles have missing historical spread."
@@ -155,10 +154,14 @@
         mode: "HISTORICAL DATA ONLY"
       };
     }
+    const integration = window.GoldGuardHistoricalIntegration;
+    if (!integration || typeof integration.analyze !== "function") {
+      return { valid: false, reason: "Historical integration missing", mode: "HISTORICAL DATA ONLY" };
+    }
     return {
       valid: true,
-      analysis: candidateAnalysis,
-      executionReadiness: { ready: true, reason: "M5 spread is present; cost configuration still requires separate validation." },
+      analysis: integration.analyze(fetched.data),
+      executionReadiness: { ready: false, reason: "M5 spread is present, but broker-specific costs and feed equivalence still require validation." },
       quality: fetched.quality,
       mode: "HISTORICAL DATA ONLY"
     };
