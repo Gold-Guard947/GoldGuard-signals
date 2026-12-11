@@ -813,10 +813,18 @@
     const grossClosed = trades.length;
     const grossWins = trades.filter(t => t.grossPnlAccountCurrency > 0).length;
     const grossWinRate = grossClosed ? Number((grossWins / grossClosed * 100).toFixed(2)) : 0;
-    const netWinRate = totalClosed > 0 ? Number(winRate.toFixed(2)) : null;
-    const netReturnPercent = Number(((equity - accountingConfig.startingEquity) / accountingConfig.startingEquity * 100).toFixed(8));
+    const closedTradeNetWinRate = totalClosed > 0 ? Number(winRate.toFixed(2)) : null;
+    const closedTradeNetReturnPercent = Number(((equity - accountingConfig.startingEquity) / accountingConfig.startingEquity * 100).toFixed(8));
     const grossReturnPercent = Number((totalGrossPnl / accountingConfig.startingEquity * 100).toFixed(8));
-    const performanceStatus = "NET_ACCOUNT_CURRENCY_PNL";
+    const hasOpenPositionAtDataEnd = openTrade !== null;
+    // A replay ending with an open position is not a completed portfolio result.
+    // Keep closed-trade figures available for diagnostics, but suppress headline
+    // return, win-rate and drawdown metrics until the position is resolved.
+    const netWinRate = hasOpenPositionAtDataEnd ? null : closedTradeNetWinRate;
+    const netReturnPercent = hasOpenPositionAtDataEnd ? null : closedTradeNetReturnPercent;
+    const performanceStatus = hasOpenPositionAtDataEnd
+      ? "INCOMPLETE_OPEN_POSITION_EXCLUDED_FROM_PERFORMANCE_METRICS"
+      : "NET_ACCOUNT_CURRENCY_PNL";
 
     // Independently rebuild the chronological portfolio from closed trades.
     // The ledger must agree with the engine's cash-equity path before results
@@ -910,15 +918,19 @@
       winRate: grossWinRate,
       grossWinRate: grossWinRate,
       netWinRate: netWinRate,
+      closedTradeNetWinRate: closedTradeNetWinRate,
       performanceStatus: performanceStatus,
 
       grossReturnPercent: grossReturnPercent,
 
       netReturnPercent: netReturnPercent,
+      closedTradeNetReturnPercent: closedTradeNetReturnPercent,
 
-      maxDrawdownPercent: Number(
-        maxDrawdown.toFixed(4)
-      ),
+      maxDrawdownPercent: hasOpenPositionAtDataEnd ? null : Number(maxDrawdown.toFixed(4)),
+      closedTradeMaxDrawdownPercent: Number(maxDrawdown.toFixed(4)),
+      openPositionStatus: hasOpenPositionAtDataEnd ? "OPEN_AT_DATA_END_NOT_INCLUDED_IN_CLOSED_TRADE_EQUITY" : "NO_OPEN_POSITION",
+      openPositionExcludedFromHeadlineMetrics: hasOpenPositionAtDataEnd,
+      headlinePerformanceComplete: !hasOpenPositionAtDataEnd,
 
       startingEquity: accountingConfig.startingEquity,
       endingEquity: Number(equity.toFixed(8)),
