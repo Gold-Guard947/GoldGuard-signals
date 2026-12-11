@@ -70,12 +70,14 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
     }
   };
   guardContext.window = guardContext;
-  guardContext.GoldGuardHistoricalIntegration = { analyze: () => ({ status: "BUY", reason: "test candidate" }) };
+  let integrationCalls = 0;
+  guardContext.GoldGuardHistoricalIntegration = { analyze() { integrationCalls++; return { status: "BUY", reason: "test candidate" }; } };
   vm.runInNewContext(source, guardContext, { filename: "market-data.js" });
   const preview = await guardContext.GoldGuardMarketData.fetchAndAnalyze("2026-10-26", "2026-10-26", false);
   assert.equal(preview.analysis.status, "WAIT", "missing M5 spread must suppress BUY preview");
   assert.equal(preview.executionReadiness.ready, false);
-  assert.equal(preview.candidateAnalysis.status, "BUY", "candidate retained for diagnostics");
+  assert.equal(preview.candidateAnalysis, undefined, "unqualified candidate is not exposed");
+  assert.equal(integrationCalls, 0, "signal integration must not run when M5 spread is missing");
 
   const many = Array.from({ length: 2000 }, (_, i) => {
     const d = new Date(Date.UTC(2026, 9, 26, 0, i * 5));
