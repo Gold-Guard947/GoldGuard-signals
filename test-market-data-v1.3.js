@@ -103,18 +103,23 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.match(limited.reason, /2,000-row preview cap/);
 
   // Requested date boundaries: reject records before and after the inclusive request.
+  let outsideM5Timestamp = "2026.10.28 00:00:00";
   const outsideContext = {
     URL, console: { log() {} },
     fetch: async url => {
       const tf = new URL(url).searchParams.get("tf");
-      return { ok: true, status: 200, json: async () => ({ data: [candle(tf === "M5" ? "2026.10.28 00:00:00" : "2026.10.26 00:00:00")] }) };
+      return { ok: true, status: 200, json: async () => ({ data: [candle(tf === "M5" ? outsideM5Timestamp : "2026.10.26 00:00:00")] }) };
     }
   };
   outsideContext.window = outsideContext;
   vm.runInNewContext(source, outsideContext, { filename: "market-data.js" });
-  const outside = await outsideContext.GoldGuardMarketData.fetchHistorical("2026-10-26", "2026-10-27", false);
-  assert.equal(outside.valid, false, "candles after requested inclusive date fail");
-  assert.match(outside.reason, /outside requested date range/);
+  const afterRange = await outsideContext.GoldGuardMarketData.fetchHistorical("2026-10-26", "2026-10-27", false);
+  assert.equal(afterRange.valid, false, "candles after requested inclusive date fail");
+  assert.match(afterRange.reason, /outside requested date range/);
+  outsideM5Timestamp = "2026.10.25 23:55:00";
+  const beforeRange = await outsideContext.GoldGuardMarketData.fetchHistorical("2026-10-26", "2026-10-27", false);
+  assert.equal(beforeRange.valid, false, "candles before requested inclusive date fail");
+  assert.match(beforeRange.reason, /outside requested date range/);
 
   // Conservative 2,000-row cap remains in force for every timeframe.
   const manyRows = Array.from({ length: 2000 }, (_, i) => {
@@ -136,7 +141,7 @@ async function fetchResult(rows, from = "2026-10-26", to = "2026-10-27", news = 
   assert.equal(capped.valid, false);
   assert.match(capped.reason, /2,000-row preview cap/);
 
-  console.log("PASSED: 15");
+  console.log("PASSED: 17");
   console.log("FAILED: 0");
-  console.log("TOTAL: 15");
+  console.log("TOTAL: 17");
 })().catch(error => { console.error(error); process.exitCode = 1; });
