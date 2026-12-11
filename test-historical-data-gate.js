@@ -15,7 +15,7 @@ function data(){return{H1:rows("H1",12,false),M15:rows("M15",48,false),M5:rows("
 test("accepts explicit, aligned UTC Bid datasets with documented point spread",()=>{const r=gate.validate(manifest,data(),spec);assert.equal(r.valid,true,r.reason);assert.equal(r.status,"PASS");assert.equal(r.replayEnabled,false);});
 test("rejects absent source manifest",()=>{assert.equal(gate.validate(null,data(),spec).valid,false);});
 
-test("rejects missing actual raw-byte fingerprint evidence",()=>{const m={...manifest};delete m.rawDataSha256Actual;assert.match(gate.validate(m,data(),spec).reason,/Actual raw dataset SHA-256/);});
+test("rejects missing actual raw-byte fingerprint evidence",()=>{const m={...manifest};delete m.rawDataSha256Actual;assert.match(gate.validate(m,data(),spec).reason,/rawDataSha256Actual/);});
 test("rejects raw dataset fingerprint mismatch",()=>{const m={...manifest,rawDataSha256Actual:"b".repeat(64)};assert.match(gate.validate(m,data(),spec).reason,/verification failed/);});
 
 test("rejects unverified provider timezone conversion",()=>{const m={...manifest,timezoneConversionVerified:false};assert.match(gate.validate(m,data(),spec).reason,/timezone/);});
