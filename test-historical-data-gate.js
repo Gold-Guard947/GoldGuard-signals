@@ -12,7 +12,7 @@ const manifest={provider:"ExampleData",sourceFeed:"XAUUSD historical export",sym
 const start=Date.UTC(2026,0,5,0,0,0);
 function rows(tf,count,spread=true){const step={H1:3600000,M15:900000,M5:300000}[tf];return Array.from({length:count},(_,i)=>{const d=new Date(start+i*step);return{Timestamp:d.getUTCFullYear()+"."+String(d.getUTCMonth()+1).padStart(2,"0")+"."+String(d.getUTCDate()).padStart(2,"0")+" "+String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+":"+String(d.getUTCSeconds()).padStart(2,"0"),Open:4000,High:4002,Low:3998,Close:4001,TickVolume:100,...(spread?{Spread:20}:{})};});}
 function data(){return{H1:rows("H1",12,false),M15:rows("M15",48,false),M5:rows("M5",144,true)};}
-test("accepts explicit, aligned UTC Bid datasets with documented point spread",()=>{const r=gate.validate(manifest,data(),spec);assert.equal(r.valid,true);assert.equal(r.status,"PASS");assert.equal(r.replayEnabled,false);});
+test("accepts explicit, aligned UTC Bid datasets with documented point spread",()=>{const r=gate.validate(manifest,data(),spec);assert.equal(r.valid,true,r.reason);assert.equal(r.status,"PASS");assert.equal(r.replayEnabled,false);});
 test("rejects absent source manifest",()=>{assert.equal(gate.validate(null,data(),spec).valid,false);});
 
 test("rejects missing actual raw-byte fingerprint evidence",()=>{const m={...manifest};delete m.rawDataSha256Actual;assert.match(gate.validate(m,data(),spec).reason,/Actual raw dataset SHA-256/);});
