@@ -116,7 +116,14 @@
         sum + timeframe.filter(c => c.TickVolume === null).length, 0);
       return {
         valid: true,
-        data: { symbol: "XAUUSD", h1: rows[0], m15: rows[1], m5: rows[2], newsBlocked },
+        data: {
+          symbol: "XAUUSD", h1: rows[0], m15: rows[1], m5: rows[2], newsBlocked,
+          timeIntegrity: {
+            verified: false, timestampBasis: "BROKER_SERVER_TIME",
+            normalization: "NOT_NORMALIZED_TO_UTC", sourceTimezone: null,
+            utcOffsetVerified: false, daylightSavingRulesVerified: false
+          }
+        },
         quality: {
           timestampBasis: "BROKER_SERVER_TIME",
           utcOffset: "UNVERIFIED",
