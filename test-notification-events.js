@@ -17,7 +17,7 @@ const job=made.value;
 const key=job.idempotencyKey;
 function record(q,outcome,at=now) {
  const current=q.get(key);
- return record(q,outcome,at,current && current.leaseToken);
+ return q.recordProviderResult(key,outcome,at,current && current.leaseToken);
 }
 let passed=0;
 function test(name,fn){fn();passed++;console.log("PASS: "+name);}
