@@ -253,12 +253,12 @@ class NotificationOutbox {
     if (!Number.isFinite(current)) return result(false, "Invalid provider-result clock.");
     if (job.state !== "DISPATCHING") return result(false, "Provider result requires a claimed DISPATCHING job.", job);
     if (!isNonEmptyString(leaseToken) || leaseToken !== job.leaseToken) return result(false, "Provider result rejected: worker lease token is stale or missing.", job);
-    if (!isValidDate(job.leaseUntil) || Date.parse(job.leaseUntil) <= current) return result(false, "Worker lease expired; reclaim the job before recording a provider result.", job);
     if (Date.parse(job.expiresAt) <= current) {
       const expired = Object.freeze({ ...job, state: "EXPIRED", leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString() });
       this.jobs.set(idempotencyKey, expired);
       return result(false, "Signal expired during dispatch.", expired);
     }
+    if (!isValidDate(job.leaseUntil) || Date.parse(job.leaseUntil) <= current) return result(false, "Worker lease expired; reclaim the job before recording a provider result.", job);
     if (!isObject(outcome) || !["ACCEPTED", "TRANSIENT_FAILURE", "PERMANENT_FAILURE"].includes(outcome.type)) {
       return result(false, "Provider outcome must be explicit and normalized.");
     }
