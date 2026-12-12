@@ -84,6 +84,12 @@ function validateNotificationEvent(event, now = new Date()) {
     if (event.rewardRiskRatio <= 0 || event.rewardRiskRatio > 10) {
       return result(false, "Reward/risk ratio must be greater than zero and no more than 10.");
     }
+    const actualRisk = Math.abs(event.entry - event.stopLoss);
+    const actualReward = Math.abs(event.takeProfit - event.entry);
+    const actualRatio = actualReward / actualRisk;
+    if (!Number.isFinite(actualRatio) || Math.abs(actualRatio - event.rewardRiskRatio) > 0.000001) {
+      return result(false, "Declared reward/risk ratio does not match the supplied price levels.");
+    }
     if (!isNonEmptyString(event.sourceVersion)) return result(false, "sourceVersion is required.");
   }
 
