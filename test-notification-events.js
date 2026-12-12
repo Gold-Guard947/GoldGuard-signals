@@ -1,38 +1,45 @@
 "use strict";
-const assert=require("node:assert/strict");
-const api=require("./notification-events.js");
-const now=Date.parse("2026-12-12T12:00:00.000Z");
-const signal={
- signalId:"signal-001",symbol:"XAUUSD",direction:"BUY",mode:"DEMO",
- validationState:"APPROVED",entry:4200,stopLoss:4190,takeProfit:4220,
- riskPercent:0.5,rewardRiskRatio:2,sourceVersion:"signal-engine-v1.0",
- expiresAt:"2026-12-12T12:05:00.000Z"
+const assert = require("node:assert/strict");
+const api = require("./notification-event.js");
+const now = new Date("2026-12-12T12:00:00.000Z");
+const event = {
+  eventId:"evt-001", eventType:"SIGNAL_READY", signalId:"sig-001",
+  symbol:"XAUUSD", direction:"BUY", mode:"DEMO",
+  createdAt:"2026-12-12T11:59:00.000Z", expiresAt:"2026-12-12T12:05:00.000Z",
+  entry:4200, stopLoss:4190, takeProfit:4220, riskPercent:0.5,
+  rewardRiskRatio:2, sourceVersion:"signal-engine-v1.0", validationState:"APPROVED"
 };
-const pref={enabled:true,verified:true,consent:true,revoked:false};
+const preference = {
+  channel:"SMS", recipientId:"recipient-1", destination:"+27821234567",
+  enabled:true, verified:true, optedIn:true, revokedAt:null
+};
 let passed=0;
 function test(name,fn){fn();passed++;console.log("PASS: "+name);}
-const made=api.createSignalEvent(signal,{eventId:"evt-001",now});
-test("creates immutable approved DEMO event",()=>{assert.equal(made.valid,true);assert.equal(made.event.mode,"DEMO");assert.equal(Object.isFrozen(made.event),true);});
-test("BUY levels must bracket entry",()=>assert.equal(api.createSignalEvent({...signal,stopLoss:4201},{eventId:"evt",now}).valid,false));
-test("SELL levels must bracket entry",()=>assert.equal(api.createSignalEvent({...signal,direction:"SELL",stopLoss:4190,takeProfit:4220},{eventId:"evt",now}).valid,false));
-test("LIVE mode rejected",()=>assert.equal(api.createSignalEvent({...signal,mode:"LIVE"},{eventId:"evt",now}).valid,false));
-test("historical preview cannot generate trade alert",()=>assert.equal(api.createSignalEvent({...signal,mode:"HISTORICAL_PREVIEW"},{eventId:"evt",now}).valid,false));
-test("WAIT rejected",()=>assert.equal(api.createSignalEvent({...signal,direction:"WAIT"},{eventId:"evt",now}).valid,false));
-test("unapproved signal rejected",()=>assert.equal(api.createSignalEvent({...signal,validationState:"PENDING"},{eventId:"evt",now}).valid,false));
-test("missing price rejected",()=>assert.equal(api.createSignalEvent({...signal,entry:null},{eventId:"evt",now}).valid,false));
-test("risk above 0.5 percent rejected",()=>assert.equal(api.createSignalEvent({...signal,riskPercent:0.51},{eventId:"evt",now}).valid,false));
-test("expired event rejected",()=>assert.equal(api.createSignalEvent({...signal,expiresAt:"2026-12-12T11:59:00.000Z"},{eventId:"evt",now}).valid,false));
-test("non-canonical timestamp rejected",()=>assert.equal(api.createSignalEvent({...signal,expiresAt:"2026-12-12T12:05:00Z"},{eventId:"evt",now}).valid,false));
-test("valid SMS dispatch permitted as pending only",()=>{const r=api.dispatchDecision(made.event,"SMS",pref,"recipient-1",now);assert.equal(r.allowed,true);assert.equal(r.status,"PENDING");});
-test("valid Telegram dispatch permitted as pending only",()=>assert.equal(api.dispatchDecision(made.event,"TELEGRAM",pref,"recipient-1",now).allowed,true));
-test("valid email dispatch permitted as pending only",()=>assert.equal(api.dispatchDecision(made.event,"EMAIL",pref,"recipient-1",now).allowed,true));
-test("missing consent suppressed",()=>assert.equal(api.dispatchDecision(made.event,"SMS",{...pref,consent:false},"recipient-1",now).status,"SUPPRESSED"));
-test("unverified destination suppressed",()=>assert.equal(api.dispatchDecision(made.event,"SMS",{...pref,verified:false},"recipient-1",now).allowed,false));
-test("revoked consent suppressed",()=>assert.equal(api.dispatchDecision(made.event,"SMS",{...pref,revoked:true},"recipient-1",now).allowed,false));
-test("disabled channel suppressed",()=>assert.equal(api.dispatchDecision(made.event,"SMS",{...pref,enabled:false},"recipient-1",now).allowed,false));
-test("expired event suppressed",()=>assert.equal(api.dispatchDecision(made.event,"SMS",pref,"recipient-1",Date.parse("2026-12-12T12:06:00.000Z")).status,"EXPIRED"));
-test("unknown channel suppressed",()=>assert.equal(api.dispatchDecision(made.event,"WHATSAPP",pref,"recipient-1",now).allowed,false));
-test("idempotency key is unique per event channel and recipient",()=>{const a=api.dispatchDecision(made.event,"SMS",pref,"recipient-1",now);const b=api.dispatchDecision(made.event,"SMS",pref,"recipient-2",now);assert.notEqual(a.idempotencyKey,b.idempotencyKey);});
-test("different channels have independent idempotency keys",()=>{const a=api.dispatchDecision(made.event,"SMS",pref,"recipient-1",now);const b=api.dispatchDecision(made.event,"EMAIL",pref,"recipient-1",now);assert.notEqual(a.idempotencyKey,b.idempotencyKey);});
+test("valid DEMO event accepted",()=>assert.equal(api.validateNotificationEvent(event,now).valid,true));
+test("LIVE mode rejected",()=>assert.equal(api.validateNotificationEvent({...event,mode:"LIVE"},now).valid,false));
+test("historical preview trade alert rejected",()=>assert.equal(api.validateNotificationEvent({...event,mode:"HISTORICAL_PREVIEW"},now).valid,false));
+test("unapproved signal rejected",()=>assert.equal(api.validateNotificationEvent({...event,validationState:"PENDING"},now).valid,false));
+test("WAIT direction rejected",()=>assert.equal(api.validateNotificationEvent({...event,direction:"WAIT"},now).valid,false));
+test("invalid BUY stop loss rejected",()=>assert.equal(api.validateNotificationEvent({...event,stopLoss:4201},now).valid,false));
+test("invalid SELL levels rejected",()=>assert.equal(api.validateNotificationEvent({...event,direction:"SELL"},now).valid,false));
+test("missing prices rejected",()=>assert.equal(api.validateNotificationEvent({...event,takeProfit:null},now).valid,false));
+test("risk above 0.5 percent rejected",()=>assert.equal(api.validateNotificationEvent({...event,riskPercent:0.51},now).valid,false));
+test("expired event rejected",()=>assert.equal(api.validateNotificationEvent({...event,expiresAt:"2026-12-12T11:59:00.000Z"},now).valid,false));
+test("non-canonical timestamp rejected",()=>assert.equal(api.validateNotificationEvent({...event,expiresAt:"2026-12-12T12:05:00Z"},now).valid,false));
+test("future creation time beyond tolerance rejected",()=>assert.equal(api.validateNotificationEvent({...event,createdAt:"2026-12-12T12:02:00.000Z"},now).valid,false));
+test("reward risk must match actual price levels",()=>assert.equal(api.validateNotificationEvent({...event,rewardRiskRatio:3},now).valid,false));
+test("valid SMS consent accepted",()=>assert.equal(api.resolveChannelConsent("SMS",preference,now).valid,true));
+test("invalid SMS E.164 rejected",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,destination:"0821234567"},now).valid,false));
+test("unverified recipient rejected",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,verified:false},now).valid,false));
+test("missing opt-in rejected",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,optedIn:false},now).valid,false));
+test("revoked consent rejected",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,revokedAt:"2026-12-12T11:00:00.000Z"},now).valid,false));
+test("disabled channel rejected",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,enabled:false},now).valid,false));
+test("email format checked",()=>assert.equal(api.resolveChannelConsent("EMAIL",{...preference,channel:"EMAIL",destination:"bad-email"},now).valid,false));
+test("telegram chat binding required",()=>assert.equal(api.resolveChannelConsent("TELEGRAM",{...preference,channel:"TELEGRAM",chatBinding:""},now).valid,false));
+test("valid delivery job prepared as PENDING",()=>{const r=api.createDeliveryJob(event,"SMS",preference,now);assert.equal(r.valid,true);assert.equal(r.value.state,"PENDING");assert.equal(r.value.attempts,0);});
+test("idempotency key includes event channel recipient",()=>{const r=api.createDeliveryJob(event,"SMS",preference,now);assert.equal(r.value.idempotencyKey,"evt-001:SMS:recipient-1");});
+test("duplicate outbox enqueue suppressed",()=>{const q=new api.NotificationOutbox();const job=api.createDeliveryJob(event,"SMS",preference,now).value;assert.equal(q.enqueue(job).valid,true);assert.equal(q.enqueue(job).reason,"Duplicate suppressed.");assert.equal(q.list().length,1);});
+test("outbox rejects malformed jobs",()=>assert.equal(new api.NotificationOutbox().enqueue({}).valid,false));
+test("quiet hours fail closed until timezone is known",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,quietHours:{start:"22:00",end:"07:00"}},now).valid,false));
 console.log("PASSED: "+passed);
 console.log("FAILED: 0");
