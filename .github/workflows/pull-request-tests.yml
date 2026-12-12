@@ -27,6 +27,7 @@ jobs:
           set -e
 
           node --check market-data.js
+          node --check test-notification-events.js
           node --check test-market-data-v1.3.js
           node --check test-backtest-engine.js
           node --check app.js
@@ -117,6 +118,9 @@ jobs:
 
           console.log("Dashboard scripts valid; report reconciles: " + passed + " passed, " + failed + " failed, " + total + " total across " + report.suites.length + " suites.");
           NODE
+
+      - name: Run notification event contract tests
+        run: node test-notification-events.js
 
       - name: Run dashboard backtest integration tests
         run: node test-dashboard-backtest.js
