@@ -18,12 +18,17 @@ const EVENT_TYPES = Object.freeze([
 ]);
 const DELIVERY_STATES = Object.freeze([
   "PENDING",
+  "DISPATCHING",
+  "RETRY_WAIT",
   "SENT",
   "DELIVERED",
   "FAILED",
   "SUPPRESSED",
   "EXPIRED"
 ]);
+const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_BASE_RETRY_MS = 30000;
+const DEFAULT_MAX_RETRY_MS = 300000;
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -156,22 +161,45 @@ function createDeliveryJob(event, channel, preference, now = new Date()) {
 }
 
 /*
- In-memory reference outbox for deterministic tests and local integration.
- This is NOT durable and must not be used as a production delivery queue.
+ In-memory reference outbox and delivery state machine for deterministic tests.
+ NOT durable, distributed-safe, or production-ready. Production requires a
+ transactional persistent outbox, worker leases, authenticated provider webhooks,
+ and atomic idempotency constraints.
  */
 class NotificationOutbox {
-  constructor() {
+  constructor(options = {}) {
     this.jobs = new Map();
+    this.maxAttempts = Number.isInteger(options.maxAttempts) && options.maxAttempts > 0
+      ? options.maxAttempts : DEFAULT_MAX_ATTEMPTS;
+    this.baseRetryMs = Number.isFinite(options.baseRetryMs) && options.baseRetryMs > 0
+      ? options.baseRetryMs : DEFAULT_BASE_RETRY_MS;
+    this.maxRetryMs = Number.isFinite(options.maxRetryMs) && options.maxRetryMs >= this.baseRetryMs
+      ? options.maxRetryMs : DEFAULT_MAX_RETRY_MS;
   }
 
   enqueue(job) {
-    if (!isObject(job) || !isNonEmptyString(job.idempotencyKey)) {
-      return result(false, "A valid delivery job and idempotency key are required.");
+    if (!isObject(job) || !isNonEmptyString(job.idempotencyKey) ||
+        !isNonEmptyString(job.eventId) || !isNonEmptyString(job.channel) ||
+        !isNonEmptyString(job.recipientId) || !isValidDate(job.expiresAt)) {
+      return result(false, "A complete delivery job with expiry and idempotency key is required.");
     }
     if (this.jobs.has(job.idempotencyKey)) {
       return result(true, "Duplicate suppressed.", this.jobs.get(job.idempotencyKey));
     }
-    const stored = Object.freeze({ ...job });
+    const now = Date.parse(job.createdAt);
+    if (!Number.isFinite(now) || Date.parse(job.expiresAt) <= now) {
+      return result(false, "Delivery job timestamps are invalid or already expired.");
+    }
+    const stored = Object.freeze({
+      ...job,
+      state: "PENDING",
+      attempts: 0,
+      maxAttempts: this.maxAttempts,
+      nextAttemptAt: new Date(now).toISOString(),
+      lastError: null,
+      providerMessageId: null,
+      updatedAt: new Date(now).toISOString()
+    });
     this.jobs.set(job.idempotencyKey, stored);
     return result(true, null, stored);
   }
@@ -182,6 +210,94 @@ class NotificationOutbox {
 
   list() {
     return Array.from(this.jobs.values());
+  }
+
+  claim(idempotencyKey, now = new Date()) {
+    const job = this.jobs.get(idempotencyKey);
+    const current = now instanceof Date ? now.getTime() : Date.parse(now);
+    if (!job) return result(false, "Delivery job not found.");
+    if (!Number.isFinite(current)) return result(false, "Invalid worker clock.");
+    if (["SENT", "DELIVERED", "FAILED", "SUPPRESSED", "EXPIRED"].includes(job.state)) {
+      return result(false, "Terminal delivery state cannot be claimed.", job);
+    }
+    if (Date.parse(job.expiresAt) <= current) {
+      const expired = Object.freeze({ ...job, state: "EXPIRED", updatedAt: new Date(current).toISOString() });
+      this.jobs.set(idempotencyKey, expired);
+      return result(false, "Delivery job expired before dispatch.", expired);
+    }
+    if (job.state === "DISPATCHING") return result(false, "Delivery job is already being dispatched.", job);
+    if (Date.parse(job.nextAttemptAt) > current) return result(false, "Retry backoff has not elapsed.", job);
+    const claimed = Object.freeze({ ...job, state: "DISPATCHING", updatedAt: new Date(current).toISOString() });
+    this.jobs.set(idempotencyKey, claimed);
+    return result(true, null, claimed);
+  }
+
+  recordProviderResult(idempotencyKey, outcome, now = new Date()) {
+    const job = this.jobs.get(idempotencyKey);
+    const current = now instanceof Date ? now.getTime() : Date.parse(now);
+    if (!job) return result(false, "Delivery job not found.");
+    if (!Number.isFinite(current)) return result(false, "Invalid provider-result clock.");
+    if (job.state !== "DISPATCHING") return result(false, "Provider result requires a claimed DISPATCHING job.", job);
+    if (Date.parse(job.expiresAt) <= current) {
+      const expired = Object.freeze({ ...job, state: "EXPIRED", updatedAt: new Date(current).toISOString() });
+      this.jobs.set(idempotencyKey, expired);
+      return result(false, "Signal expired during dispatch.", expired);
+    }
+    if (!isObject(outcome) || !["ACCEPTED", "TRANSIENT_FAILURE", "PERMANENT_FAILURE"].includes(outcome.type)) {
+      return result(false, "Provider outcome must be explicit and normalized.");
+    }
+    if (outcome.type === "ACCEPTED") {
+      if (!isNonEmptyString(outcome.providerMessageId)) return result(false, "Accepted provider result requires a provider message ID.");
+      const sent = Object.freeze({
+        ...job, state: "SENT", providerMessageId: outcome.providerMessageId,
+        attempts: job.attempts + 1, lastError: null, updatedAt: new Date(current).toISOString()
+      });
+      this.jobs.set(idempotencyKey, sent);
+      return result(true, null, sent);
+    }
+    const attempts = job.attempts + 1;
+    const error = isNonEmptyString(outcome.error) ? outcome.error.slice(0, 240) : "Provider delivery failed.";
+    if (outcome.type === "PERMANENT_FAILURE" || attempts >= job.maxAttempts) {
+      const failed = Object.freeze({ ...job, state: "FAILED", attempts, lastError: error, updatedAt: new Date(current).toISOString() });
+      this.jobs.set(idempotencyKey, failed);
+      return result(true, null, failed);
+    }
+    const delay = Math.min(this.baseRetryMs * (2 ** (attempts - 1)), this.maxRetryMs);
+    const nextTime = Math.min(current + delay, Date.parse(job.expiresAt));
+    const retry = Object.freeze({
+      ...job, state: "RETRY_WAIT", attempts, lastError: error,
+      nextAttemptAt: new Date(nextTime).toISOString(), updatedAt: new Date(current).toISOString()
+    });
+    this.jobs.set(idempotencyKey, retry);
+    return result(true, null, retry);
+  }
+
+  recordDeliveryReceipt(idempotencyKey, receipt, now = new Date()) {
+    const job = this.jobs.get(idempotencyKey);
+    const current = now instanceof Date ? now.getTime() : Date.parse(now);
+    if (!job) return result(false, "Delivery job not found.");
+    if (!Number.isFinite(current)) return result(false, "Invalid receipt clock.");
+    if (job.state !== "SENT") return result(false, "Only SENT jobs can become DELIVERED.", job);
+    if (!isObject(receipt) || receipt.providerMessageId !== job.providerMessageId ||
+        receipt.status !== "DELIVERED" || receipt.authenticated !== true) {
+      return result(false, "A matching authenticated delivery receipt is required.");
+    }
+    const delivered = Object.freeze({ ...job, state: "DELIVERED", updatedAt: new Date(current).toISOString() });
+    this.jobs.set(idempotencyKey, delivered);
+    return result(true, null, delivered);
+  }
+
+  suppress(idempotencyKey, reason, now = new Date()) {
+    const job = this.jobs.get(idempotencyKey);
+    const current = now instanceof Date ? now.getTime() : Date.parse(now);
+    if (!job) return result(false, "Delivery job not found.");
+    if (!Number.isFinite(current) || !isNonEmptyString(reason)) return result(false, "A valid clock and suppression reason are required.");
+    if (["SENT", "DELIVERED", "FAILED", "EXPIRED", "SUPPRESSED"].includes(job.state)) {
+      return result(false, "Terminal delivery state cannot be suppressed again.", job);
+    }
+    const suppressed = Object.freeze({ ...job, state: "SUPPRESSED", lastError: reason.slice(0,240), updatedAt: new Date(current).toISOString() });
+    this.jobs.set(idempotencyKey, suppressed);
+    return result(true, null, suppressed);
   }
 }
 
