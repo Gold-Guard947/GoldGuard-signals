@@ -198,6 +198,10 @@ class NotificationOutbox {
       nextAttemptAt: new Date(now).toISOString(),
       lastError: null,
       providerMessageId: null,
+      leaseOwner: null,
+      leaseUntil: null,
+      leaseVersion: 0,
+      leaseToken: null,
       updatedAt: new Date(now).toISOString()
     });
     this.jobs.set(job.idempotencyKey, stored);
@@ -212,34 +216,46 @@ class NotificationOutbox {
     return Array.from(this.jobs.values());
   }
 
-  claim(idempotencyKey, now = new Date()) {
+  claim(idempotencyKey, now = new Date(), workerId = "worker-local", leaseMs = 30000) {
     const job = this.jobs.get(idempotencyKey);
     const current = now instanceof Date ? now.getTime() : Date.parse(now);
     if (!job) return result(false, "Delivery job not found.");
     if (!Number.isFinite(current)) return result(false, "Invalid worker clock.");
+    if (!isNonEmptyString(workerId)) return result(false, "A worker identifier is required.");
+    if (!Number.isFinite(leaseMs) || leaseMs < 1000 || leaseMs > 300000) return result(false, "Worker lease must be between 1 and 300 seconds.");
     if (["SENT", "DELIVERED", "FAILED", "SUPPRESSED", "EXPIRED"].includes(job.state)) {
       return result(false, "Terminal delivery state cannot be claimed.", job);
     }
     if (Date.parse(job.expiresAt) <= current) {
-      const expired = Object.freeze({ ...job, state: "EXPIRED", updatedAt: new Date(current).toISOString() });
+      const expired = Object.freeze({ ...job, state: "EXPIRED", leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString() });
       this.jobs.set(idempotencyKey, expired);
       return result(false, "Delivery job expired before dispatch.", expired);
     }
-    if (job.state === "DISPATCHING") return result(false, "Delivery job is already being dispatched.", job);
+    if (job.state === "DISPATCHING" && Date.parse(job.leaseUntil) > current) {
+      return result(false, "Delivery job has an active worker lease.", job);
+    }
     if (Date.parse(job.nextAttemptAt) > current) return result(false, "Retry backoff has not elapsed.", job);
-    const claimed = Object.freeze({ ...job, state: "DISPATCHING", updatedAt: new Date(current).toISOString() });
+    const leaseVersion = (job.leaseVersion || 0) + 1;
+    const leaseToken = idempotencyKey + ":" + leaseVersion + ":" + workerId;
+    const claimed = Object.freeze({
+      ...job, state: "DISPATCHING", leaseOwner: workerId, leaseVersion, leaseToken,
+      leaseUntil: new Date(Math.min(current + leaseMs, Date.parse(job.expiresAt))).toISOString(),
+      updatedAt: new Date(current).toISOString()
+    });
     this.jobs.set(idempotencyKey, claimed);
     return result(true, null, claimed);
   }
 
-  recordProviderResult(idempotencyKey, outcome, now = new Date()) {
+  recordProviderResult(idempotencyKey, outcome, now = new Date(), leaseToken) {
     const job = this.jobs.get(idempotencyKey);
     const current = now instanceof Date ? now.getTime() : Date.parse(now);
     if (!job) return result(false, "Delivery job not found.");
     if (!Number.isFinite(current)) return result(false, "Invalid provider-result clock.");
     if (job.state !== "DISPATCHING") return result(false, "Provider result requires a claimed DISPATCHING job.", job);
+    if (!isNonEmptyString(leaseToken) || leaseToken !== job.leaseToken) return result(false, "Provider result rejected: worker lease token is stale or missing.", job);
+    if (!isValidDate(job.leaseUntil) || Date.parse(job.leaseUntil) <= current) return result(false, "Worker lease expired; reclaim the job before recording a provider result.", job);
     if (Date.parse(job.expiresAt) <= current) {
-      const expired = Object.freeze({ ...job, state: "EXPIRED", updatedAt: new Date(current).toISOString() });
+      const expired = Object.freeze({ ...job, state: "EXPIRED", leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString() });
       this.jobs.set(idempotencyKey, expired);
       return result(false, "Signal expired during dispatch.", expired);
     }
@@ -250,7 +266,7 @@ class NotificationOutbox {
       if (!isNonEmptyString(outcome.providerMessageId)) return result(false, "Accepted provider result requires a provider message ID.");
       const sent = Object.freeze({
         ...job, state: "SENT", providerMessageId: outcome.providerMessageId,
-        attempts: job.attempts + 1, lastError: null, updatedAt: new Date(current).toISOString()
+        attempts: job.attempts + 1, lastError: null, leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString()
       });
       this.jobs.set(idempotencyKey, sent);
       return result(true, null, sent);
@@ -258,14 +274,14 @@ class NotificationOutbox {
     const attempts = job.attempts + 1;
     const error = isNonEmptyString(outcome.error) ? outcome.error.slice(0, 240) : "Provider delivery failed.";
     if (outcome.type === "PERMANENT_FAILURE" || attempts >= job.maxAttempts) {
-      const failed = Object.freeze({ ...job, state: "FAILED", attempts, lastError: error, updatedAt: new Date(current).toISOString() });
+      const failed = Object.freeze({ ...job, state: "FAILED", attempts, lastError: error, leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString() });
       this.jobs.set(idempotencyKey, failed);
       return result(true, null, failed);
     }
     const delay = Math.min(this.baseRetryMs * (2 ** (attempts - 1)), this.maxRetryMs);
     const nextTime = Math.min(current + delay, Date.parse(job.expiresAt));
     const retry = Object.freeze({
-      ...job, state: "RETRY_WAIT", attempts, lastError: error,
+      ...job, state: "RETRY_WAIT", attempts, lastError: error, leaseOwner: null, leaseUntil: null, leaseToken: null,
       nextAttemptAt: new Date(nextTime).toISOString(), updatedAt: new Date(current).toISOString()
     });
     this.jobs.set(idempotencyKey, retry);
@@ -295,7 +311,7 @@ class NotificationOutbox {
     if (["SENT", "DELIVERED", "FAILED", "EXPIRED", "SUPPRESSED"].includes(job.state)) {
       return result(false, "Terminal delivery state cannot be suppressed again.", job);
     }
-    const suppressed = Object.freeze({ ...job, state: "SUPPRESSED", lastError: reason.slice(0,240), updatedAt: new Date(current).toISOString() });
+    const suppressed = Object.freeze({ ...job, state: "SUPPRESSED", lastError: reason.slice(0,240), leaseOwner: null, leaseUntil: null, leaseToken: null, updatedAt: new Date(current).toISOString() });
     this.jobs.set(idempotencyKey, suppressed);
     return result(true, null, suppressed);
   }
