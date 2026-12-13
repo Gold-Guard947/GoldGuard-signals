@@ -11,6 +11,20 @@ permissions:
 jobs:
   backtest-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: goldguard
+          POSTGRES_PASSWORD: goldguard_test_only
+          POSTGRES_DB: goldguard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U goldguard -d goldguard_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout repository
@@ -22,12 +36,18 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
       - name: Check required files
         run: |
           set -e
 
           node --check market-data.js
           node --check test-notification-events.js
+          node --check test-notification-schema.js
           node --check test-market-data-v1.3.js
           node --check test-backtest-engine.js
           node --check app.js
@@ -41,6 +61,8 @@ jobs:
           node --check test-historical-data-validator-v2.0.js
           node --check test-backtest-advanced.js
 
+          test -f database/migrations/001_notification_outbox.sql
+          test -f database/tests/notification_outbox.integration.sql
           test -f market-data.js
           test -f test-market-data-v1.3.js
           test -f data-adapter.js
@@ -121,6 +143,20 @@ jobs:
 
       - name: Run notification event contract tests
         run: node test-notification-events.js
+
+      - name: Run notification schema contract tests
+        run: node test-notification-schema.js
+
+      - name: Apply PostgreSQL migration and run database integration tests
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: goldguard
+          PGPASSWORD: goldguard_test_only
+          PGDATABASE: goldguard_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f database/migrations/001_notification_outbox.sql
+          psql -v ON_ERROR_STOP=1 -f database/tests/notification_outbox.integration.sql
 
       - name: Run dashboard backtest integration tests
         run: node test-dashboard-backtest.js
