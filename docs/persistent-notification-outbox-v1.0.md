@@ -19,7 +19,7 @@ Store one canonical event per `eventId`:
 - `created_at`, `expires_at`, `source_version`, `validation_state`
 - a schema version and integrity hash
 
-Only a server-side eligibility gate may create an event. Persist the exact validated event snapshot; do not rebuild its prices later from a changing dashboard.
+Only a server-side eligibility gate may create an event. Persist the exact validated event snapshot; do not rebuild its prices later from a changing dashboard. Event payloads must be allowlisted and must never contain recipient destinations, account identifiers, message bodies, credentials or unrelated personal information.
 
 ### 2. Channel preference and consent
 
@@ -42,11 +42,15 @@ One row per event, channel and recipient:
 - worker lease owner, lease expiry, monotonically increasing lease version and opaque fencing token
 - provider message identifier (unique within its provider/channel), normalized error code and timestamps
 
-Do not put phone numbers, email addresses, Telegram chat IDs, credentials, or full provider error payloads in the outbox row.
+Do not put phone numbers, email addresses, Telegram chat IDs, credentials, message bodies, or full provider error payloads in the outbox row.
 
 ### 4. Append-only audit trail
 
-Record event creation, consent changes, suppression, claim, retry scheduling, provider acceptance, authenticated delivery receipt, expiry and administrative kill-switch actions. Audit entries use opaque identifiers and redacted metadata; they must not contain message bodies or destination values.
+Record event creation, consent changes, suppression, claim, retry scheduling, provider acceptance, authenticated delivery receipt, expiry and administrative kill-switch actions. Audit entries use opaque identifiers and strictly allowlisted, redacted metadata; they must not contain message bodies, destination values, credentials or arbitrary provider payloads.
+
+Append-only means audit entries cannot be silently edited during their approved retention period. It does **not** mean personal data is retained forever or that privacy rights are overridden. Before real recipient data is collected, define and approve a retention schedule, deletion/erasure workflow, access/export process, legal-hold process and documented exceptions with South African privacy/legal review. Enforce retention through a controlled, audited expiry process (for example, time-partitioned audit storage with expiry of eligible partitions); do not simply disable the append-only protection ad hoc.
+
+Keep direct identity and destination data outside the audit trail. Use random opaque recipient references and keep any account-to-recipient mapping separately access-controlled. When a valid deletion request applies, remove the identity mapping and encrypted destination, and cryptographically erase recipient-specific keys where appropriate. Treat pseudonymous identifiers as potentially personal data while they remain linkable. Do not claim that pseudonymisation alone satisfies POPIA erasure obligations. Event snapshots must be assessed separately: retain only the minimum non-recipient data for a justified period, and provide a controlled expiry mechanism where required.
 
 ## Transaction and worker rules
 
@@ -68,7 +72,7 @@ Record event creation, consent changes, suppression, claim, retry scheduling, pr
 - Separate service roles: dashboard read-only, notification API, worker, migration and audit-reader.
 - Apply least privilege, rate limits, per-channel spend caps, global/per-channel kill switches and credential rotation.
 - Authenticate and replay-protect provider webhooks; verify signatures against the raw request body.
-- Define data retention, access/export/deletion and breach-response procedures. Complete a South African POPIA assessment and provider data-processing review before storing real recipient information.
+- Approve retention periods and deletion/erasure controls before collecting real recipient data. Complete a South African POPIA assessment, provider data-processing review and breach-response plan before launch.
 - Do not collect a phone number, email address or Telegram identifier until secure account binding and consent flows are implemented.
 
 ## Acceptance tests required before a provider sandbox
@@ -82,13 +86,14 @@ Record event creation, consent changes, suppression, claim, retry scheduling, pr
 - Permanent failures do not retry; transient failures respect backoff, jitter, attempt limits and expiry.
 - Forged, replayed or mismatched webhooks cannot mark a job delivered.
 - Secrets and destination values are absent from logs, browser bundles and audit metadata.
+- Retention expiry, valid deletion requests, recipient-key destruction and legal holds are tested and audited.
 - Kill switches stop dispatch without disabling the dashboard or historical tests.
 
 ## Release gates
 
 A. **Current:** local event validation and in-memory reference tests only.
-B. Select and threat-model the server/database architecture; implement schema, migrations, durable transaction and worker leasing.
-C. Implement verified account binding, channel preferences, consent, revocation, audit and retention controls.
+B. Select and threat-model the server/database architecture; implement schema, migrations, durable transaction and worker leasing, including retention-safe audit storage.
+C. Implement verified account binding, channel preferences, consent, revocation, audit and retention/deletion controls.
 D. Select SMS/Telegram/email providers only after comparing South African coverage, sender rules, costs, webhook security, opt-out support and data-processing terms.
 E. Run provider sandboxes and end-to-end failure/reconciliation tests.
 F. Conduct an opt-in DEMO pilot. Keep LIVE notifications and all trade execution disabled unless separately reviewed and explicitly approved.
