@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS gg_notification_outbox (
   state TEXT NOT NULL CHECK (state IN ('PENDING','DISPATCHING','RETRY_WAIT','SENT','DELIVERED','FAILED','SUPPRESSED','EXPIRED')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts > 0),
+  CHECK (attempts <= max_attempts),
   next_attempt_at TIMESTAMPTZ NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   lease_owner TEXT,
