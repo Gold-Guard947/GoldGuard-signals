@@ -63,8 +63,30 @@ BEGIN
   EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'PASS: unverified channel opt-in rejected';
   END;
+
+  INSERT INTO gg_channel_preferences (
+    recipient_id, channel, destination_ciphertext, encryption_key_version,
+    destination_verified_at, opted_in_at, consent_source, policy_version, enabled
+  ) VALUES (
+    'ci-recipient-002', 'EMAIL', decode('aabbcc', 'hex'), 'test-key-v1',
+    NOW(), NOW(), 'CI_TEST', 'v1', TRUE
+  );
+
+  BEGIN
+    INSERT INTO gg_notification_outbox (
+      event_id, recipient_id, channel, idempotency_key, state,
+      attempts, max_attempts, next_attempt_at, expires_at
+    ) VALUES (
+      'ci-event-001', 'ci-recipient-002', 'EMAIL',
+      'ci-event-001:EMAIL:ci-recipient-002', 'PENDING',
+      4, 3, NOW(), NOW() + INTERVAL '15 minutes'
+    );
+    RAISE EXCEPTION 'Attempt count above max_attempts was unexpectedly accepted';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS: attempt count cannot exceed max_attempts';
+  END;
 END;
-$$;
+$;
 
 ROLLBACK;
 
