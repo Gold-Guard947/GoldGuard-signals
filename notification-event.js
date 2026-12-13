@@ -179,9 +179,14 @@ class NotificationOutbox {
 
   enqueue(job) {
     if (!isObject(job) || !isNonEmptyString(job.idempotencyKey) ||
-        !isNonEmptyString(job.eventId) || !isNonEmptyString(job.channel) ||
-        !isNonEmptyString(job.recipientId) || !isValidDate(job.expiresAt)) {
-      return result(false, "A complete delivery job with expiry and idempotency key is required.");
+        !isNonEmptyString(job.eventId) || !CHANNELS.includes(job.channel) ||
+        !isNonEmptyString(job.recipientId) || !isValidDate(job.createdAt) ||
+        !isValidDate(job.expiresAt)) {
+      return result(false, "A complete delivery job with a supported channel and canonical timestamps is required.");
+    }
+    const expectedIdempotencyKey = job.eventId + ":" + job.channel + ":" + job.recipientId;
+    if (job.idempotencyKey !== expectedIdempotencyKey) {
+      return result(false, "Delivery job idempotency key does not match its event, channel and recipient.");
     }
     if (this.jobs.has(job.idempotencyKey)) {
       return result(true, "Duplicate suppressed.", this.jobs.get(job.idempotencyKey));
