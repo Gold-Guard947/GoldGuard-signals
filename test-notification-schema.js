@@ -40,6 +40,7 @@ test("enforces unique event-channel-recipient idempotency", () => {
 
 test("models bounded attempts, leases and fencing tokens", () => {
   assert.match(migration, /attempts INTEGER NOT NULL DEFAULT 0 CHECK \(attempts >= 0\)/);
+  assert.match(migration, /CHECK \(attempts <= max_attempts\)/);
   assert.match(migration, /lease_version BIGINT NOT NULL DEFAULT 0/);
   assert.match(migration, /fencing_token UUID/);
   assert.match(migration, /lease_until TIMESTAMPTZ/);
