@@ -67,5 +67,9 @@ test("signal expiry during provider dispatch suppresses completion",()=>{const q
 test("explicit consent revocation suppresses queued job",()=>{const q=new api.NotificationOutbox();q.enqueue(job);const r=q.suppress(key,"Consent revoked",now);assert.equal(r.value.state,"SUPPRESSED");});
 test("terminal job cannot be claimed again",()=>{const q=new api.NotificationOutbox();q.enqueue(job);q.claim(key,now);record(q,{type:"PERMANENT_FAILURE"},now);assert.equal(q.claim(key,new Date(base+60000)).valid,false);});
 test("quiet hours fail closed until timezone is known",()=>assert.equal(api.resolveChannelConsent("SMS",{...preference,quietHours:{start:"22:00",end:"07:00"}},now).valid,false));
+test("outbox rejects unsupported delivery channel",()=>{const q=new api.NotificationOutbox();assert.equal(q.enqueue({...job,channel:"PIGEON"}).valid,false);});
+test("outbox rejects idempotency key that does not match event channel and recipient",()=>{const q=new api.NotificationOutbox();assert.equal(q.enqueue({...job,idempotencyKey:"evt-other:SMS:recipient-1"}).valid,false);});
+test("outbox rejects missing creation timestamp",()=>{const q=new api.NotificationOutbox();const malformed={...job};delete malformed.createdAt;assert.equal(q.enqueue(malformed).valid,false);});
+test("outbox accepts a valid Telegram job with matching idempotency identity",()=>{const q=new api.NotificationOutbox();const telegram={...job,channel:"TELEGRAM",idempotencyKey:"evt-001:TELEGRAM:recipient-1"};assert.equal(q.enqueue(telegram).valid,true);});
 console.log("PASSED: "+passed);
 console.log("FAILED: 0");
