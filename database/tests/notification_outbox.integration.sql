@@ -86,7 +86,7 @@ BEGIN
     RAISE NOTICE 'PASS: attempt count cannot exceed max_attempts';
   END;
 END;
-$;
+$$;
 
 ROLLBACK;
 
