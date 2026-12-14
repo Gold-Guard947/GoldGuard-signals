@@ -60,22 +60,36 @@ class FakeAdapter:
 class GatewayTests(unittest.TestCase):
     def setUp(self):
         self.adapter = FakeAdapter()
-        self.gateway = MT5ReadOnlyGateway(
-            self.adapter, GatewayConfig(expected_server="Exness-MT5Trial",
-                                        expected_login=12345678)
-        )
+        self.config = GatewayConfig(expected_server="Exness-MT5Trial", expected_login=12345678)
+        self.gateway = MT5ReadOnlyGateway(self.adapter, self.config)
         self.gateway.connect()
 
     def tearDown(self):
         self.gateway.disconnect()
 
-    def test_health_is_read_only(self):
+    def test_health_is_read_only_and_login_is_pinned(self):
         result = self.gateway.health()
         self.assertEqual(result["status"], "READ_ONLY_CONNECTED")
+        self.assertTrue(result["login_verified"])
         self.assertFalse(result["order_submission_capability"])
         self.assertNotIn("password", str(result).lower())
 
-    def test_account_snapshot_masks_only_health_login(self):
+    def test_missing_expected_login_is_rejected_at_construction(self):
+        with self.assertRaisesRegex(ValueError, "expected_login"):
+            MT5ReadOnlyGateway(
+                self.adapter,
+                GatewayConfig(expected_server="Exness-MT5Trial", expected_login=None),
+            )
+
+    def test_invalid_expected_login_is_rejected(self):
+        for login in (0, -1, True):
+            with self.subTest(login=login), self.assertRaisesRegex(ValueError, "expected_login"):
+                MT5ReadOnlyGateway(
+                    self.adapter,
+                    GatewayConfig(expected_server="Exness-MT5Trial", expected_login=login),
+                )
+
+    def test_account_snapshot_reads_account_values(self):
         result = self.gateway.account_snapshot()
         self.assertEqual(result.login, 12345678)
         self.assertEqual(result.currency, "USD")
@@ -106,7 +120,6 @@ class GatewayTests(unittest.TestCase):
             self.gateway.health()
 
     def test_read_only_access_does_not_require_terminal_trade_permission(self):
-        # Read-only diagnostics must work with terminal algo trading disabled.
         self.adapter.terminal.trade_allowed = False
         self.assertEqual(self.gateway.health()["status"], "READ_ONLY_CONNECTED")
 
@@ -125,6 +138,13 @@ class GatewayTests(unittest.TestCase):
         self.adapter.tick.ask = 1999.0
         with self.assertRaises(MT5ReadOnlyError):
             self.gateway.quote_snapshot("XAUUSD")
+
+    def test_invalid_tick_timestamp_fails_closed(self):
+        for timestamp in (float("nan"), float("inf"), "not-a-time"):
+            with self.subTest(timestamp=timestamp):
+                self.adapter.tick.time = timestamp
+                with self.assertRaises(MT5ReadOnlyError):
+                    self.gateway.quote_snapshot("XAUUSD")
 
     def test_missing_symbol_fails_closed(self):
         with self.assertRaises(MT5ReadOnlyError):
