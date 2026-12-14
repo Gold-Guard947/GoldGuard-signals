@@ -41,7 +41,7 @@ class RiskEngineTests(unittest.TestCase):
         self.assertEqual(result.volume_lots % broker.volume_step, D("0"))
 
     def test_rejects_volume_below_broker_minimum_instead_of_rounding_up(self):
-        account, broker, proposal = fixtures(equity=D("100"))
+        account, broker, proposal = fixtures(equity=D("100"), day_start_equity=D("100"))
         with self.assertRaisesRegex(RiskRejected, "below broker minimum"):
             calculate_position_size(account, broker, proposal)
 
@@ -51,7 +51,7 @@ class RiskEngineTests(unittest.TestCase):
             calculate_position_size(account, broker, proposal)
 
     def test_rejects_maximum_drawdown(self):
-        account, broker, proposal = fixtures(equity=D("9699"))
+        account, broker, proposal = fixtures(equity=D("9699"), day_start_equity=D("9699"))
         with self.assertRaisesRegex(RiskRejected, "drawdown"):
             calculate_position_size(account, broker, proposal)
 
