@@ -1,0 +1,53 @@
+name: GoldGuard Production Safety Tests
+
+on:
+  push:
+    branches:
+      - main
+      - production/mt5-readonly-gateway-v1.0
+    paths:
+      - "mt5-gateway/**"
+      - "risk-engine/**"
+      - ".github/workflows/mt5-gateway-tests.yml"
+  pull_request:
+    paths:
+      - "mt5-gateway/**"
+      - "risk-engine/**"
+      - ".github/workflows/mt5-gateway-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-gateway-tests:
+    name: Read-only MT5 gateway unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mt5-gateway
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline unit tests
+        run: python -m unittest -v
+
+  independent-risk-engine-tests:
+    name: Independent risk engine unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: risk-engine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run risk engine unit tests
+        run: python -m unittest -v
