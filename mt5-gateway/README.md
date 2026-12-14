@@ -12,7 +12,7 @@ The official MetaTrader5 Python package communicates with a locally installed Me
 
 1. Install a supported 64-bit Python version and the official MetaTrader 5 desktop terminal.
 2. Log in to the intended Exness MT5 account using the terminal UI.
-3. Confirm the exact account server and XAUUSD symbol name in the terminal. Do not assume a server name or suffix.
+3. Confirm the exact account server, numeric login, and XAUUSD symbol name in the terminal. Do not assume a server name or suffix.
 4. Create an isolated Python virtual environment.
 5. Install dependencies: `python -m pip install -r requirements.txt`.
 6. Run offline tests: `python -m unittest -v`.
@@ -27,7 +27,7 @@ gateway = MT5ReadOnlyGateway(
     OfficialMetaTrader5Adapter(),
     GatewayConfig(
         expected_server="REPLACE_WITH_EXACT_TERMINAL_SERVER",
-        expected_login=None,  # Pin the verified numeric login before operational use.
+        expected_login=12345678,  # Replace with the verified numeric MT5 login.
         max_quote_age_seconds=5.0,
     ),
 )
@@ -38,20 +38,20 @@ finally:
     gateway.disconnect()
 ```
 
-This example performs read-only health and data retrieval. It is not a trading bot. Replace the server placeholder with the exact value shown in MT5; never guess.
+This example performs read-only health and data retrieval. It is not a trading bot. Replace both placeholders with values verified in the terminal; never guess. Do not commit personal account identifiers to a public repository.
 
 ## Fail-closed behavior
 
-- Initialization failure, terminal disconnect, disabled terminal trading permission, unexpected server/login, missing account/symbol/tick, invalid Bid/Ask, stale tick, future tick timestamp, or invalid symbol metadata raises an error.
-- Configure an exact server match and pin the numeric account login before operational use.
+- Initialization failure, terminal disconnect, unexpected server/login, missing account/symbol/tick, invalid Bid/Ask, stale or invalid tick timestamp, or invalid symbol metadata raises an error.
+- An exact server name and positive numeric account login are mandatory. The gateway refuses to initialize without a pinned login.
 - Tick time is interpreted as Unix epoch seconds. Broker-server timezone/DST and timestamp semantics still require separate verification.
 - Successful reads do not prove the feed is suitable for trading or that the account is production-ready.
 - This package does not start a network listener. Never expose MT5 directly to the public internet.
 
 ## Offline tests
 
-Run from this directory: `python -m unittest -v`. Tests use a fake adapter and do not connect to a broker. They cover read-only health and rejection of common invalid states.
+Run from this directory: `python -m unittest -v`. Tests use a fake adapter and do not connect to a broker.
 
-## Still required before production orders
+## Production boundary
 
-Secure service/API design, identity and secret management, data-source validation, point-in-time news controls, risk engine, durable order state machine, idempotency, broker preflight, SL/TP verification, reconciliation, kill switches, monitoring, recovery, independent review, shadow operation, and explicit release approval. See `docs/production-auto-execution-foundation-v1.0.md`.
+This package is strictly diagnostic and read-only. It must not be treated as authorization to place trades. Production execution requires separate, reviewed components for risk controls, order state, idempotency, broker preflight, SL/TP verification, reconciliation, kill switches, monitoring, recovery, independent review, and shadow operation. See [the production auto-execution foundation](../docs/production-auto-execution-foundation-v1.0.md).
