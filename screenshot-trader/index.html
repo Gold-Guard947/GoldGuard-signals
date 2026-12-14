@@ -101,6 +101,38 @@ footer{text-align:center;color:#8290a2;font-size:11px;padding:18px}
     }catch(error){status.innerHTML="<b>ANALYSIS FAILED.</b><br>"+String(error.message||error).replace(/[<>]/g,"");}
     finally{btn.disabled=false;btn.textContent="Analyse screenshot";}
   });
+  document.getElementById("analyze").addEventListener("click",async function(){
+    if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Please choose a chart image first.";return;}
+    const endpoint=apiInput.value.trim();
+    if(!endpoint){status.innerHTML="<b>BACKEND NOT CONNECTED.</b><br>Enter the Cloudflare Worker URL ending in /api/analyze after deployment.";return;}
+    let parsed;
+    try{parsed=new URL(endpoint);}catch(e){status.innerHTML="<b>INVALID SERVICE URL.</b><br>Check the Worker address and try again.";return;}
+    if(parsed.protocol!=="https:"||!parsed.pathname.endsWith("/api/analyze")){status.innerHTML="<b>INVALID SERVICE URL.</b><br>Use an HTTPS Worker URL ending in /api/analyze.";return;}
+    const button=document.getElementById("analyze");
+    button.disabled=true;button.textContent="Analysing screenshot…";output.textContent="";
+    status.innerHTML="<b>REQUEST SENT.</b><br>Waiting for the secure analysis service. This may take a little while.";
+    try{
+      const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(new Error("Could not read the selected screenshot."));
+        reader.readAsDataURL(selectedFile);
+      });
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        image,symbol:document.getElementById("symbol").value,
+        timeframe:document.getElementById("timeframe").value,
+        broker:document.getElementById("broker").value.trim(),
+        context:document.getElementById("context").value.trim()
+      })});
+      const data=await response.json().catch(()=>({error:"The analysis service returned an unreadable response."}));
+      if(!response.ok)throw new Error(data.error+(data.detail?" "+data.detail:"")||"Analysis request failed.");
+      output.textContent=data.analysis||"No analysis text was returned.";
+      status.innerHTML="<b>SCREENSHOT REVIEW RECEIVED.</b><br>Read the full assessment below. Verify every chart level manually; this is not a live feed or trading instruction.";
+      document.getElementById("copy-note").textContent="Analysis is displayed above. It may contain visual-reading errors and cannot verify current market conditions.";
+    }catch(error){
+      status.innerHTML="<b>ANALYSIS NOT COMPLETED.</b><br>"+String(error.message||error).replace(/[<>]/g,"");
+    }finally{button.disabled=false;button.textContent="Analyse screenshot";}
+  });
   document.getElementById("prepare").addEventListener("click",function(){
     if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Please choose a chart image first.";return;}
     const symbol=document.getElementById("symbol").value, timeframe=document.getElementById("timeframe").value, broker=document.getElementById("broker").value.trim(), context=document.getElementById("context").value.trim();
