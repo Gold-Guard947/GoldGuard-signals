@@ -105,6 +105,17 @@ class GatewayTests(unittest.TestCase):
         with self.assertRaises(MT5ReadOnlyError):
             self.gateway.health()
 
+    def test_read_only_access_does_not_require_terminal_trade_permission(self):
+        # Read-only diagnostics must work with terminal algo trading disabled.
+        self.adapter.terminal.trade_allowed = False
+        self.assertEqual(self.gateway.health()["status"], "READ_ONLY_CONNECTED")
+
+    def test_initialize_failure_fails_closed(self):
+        self.gateway.disconnect()
+        self.adapter.initialize = lambda: False
+        with self.assertRaises(MT5ReadOnlyError):
+            self.gateway.connect()
+
     def test_stale_quote_fails_closed(self):
         self.adapter.tick.time = time.time() - 30
         with self.assertRaises(MT5ReadOnlyError):
