@@ -1,0 +1,7 @@
+name = "goldguard-screenshot-api"
+main = "index.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+ALLOWED_ORIGIN = "https://gold-guard947.github.io"
+OPENAI_MODEL = "gpt-6.3-astra"
