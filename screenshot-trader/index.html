@@ -55,18 +55,26 @@ footer{text-align:center;color:#8290a2;font-size:11px;padding:18px}
     <label for="context" style="margin-top:12px">Anything important? (optional)</label><textarea id="context" placeholder="e.g. Current price, spread, session, or what setup you noticed"></textarea>
   </div>
   <div class="card">
-    <h2>3. Review status</h2>
-    <div class="status" id="review-status"><b>WAITING FOR SCREENSHOT.</b><br>Add a chart image to prepare a review request. No live market feed or AI analysis endpoint is connected to this standalone page yet.</div>
-    <div class="actions"><button id="prepare" class="primary">Prepare review brief</button><button id="copy" class="secondary" disabled>Copy review brief</button></div>
+    <h2>3. Connect secure analysis service</h2>
+    <p class="note">Paste your private Worker endpoint here after deploying the backend. It must end in /api/analyze. The secret API key belongs only on the server—not in this page.</p>
+    <label for="api-url">Analysis service URL</label><input id="api-url" type="text" inputmode="url" placeholder="https://your-worker.workers.dev/api/analyze">
+    <button id="analyze" class="primary" style="margin-top:10px">Analyse screenshot</button>
+  </div>
+  <div class="card">
+    <h2>4. Review status</h2>
+    <div class="status" id="review-status"><b>WAITING FOR SCREENSHOT.</b><br>Add a chart image. Analysis remains unavailable until a secure backend URL is configured.</div>
+    <div class="actions"><button id="prepare" class="secondary">Prepare review brief</button><button id="copy" class="secondary" disabled>Copy review brief</button></div><pre id="analysis-output" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#f5f7fb;font:13px/1.6 inherit"></pre>
     <p class="note" id="copy-note">The brief helps keep each chart review consistent. It does not itself analyse the image or create a trade signal.</p>
   </div>
   <div class="warning"><b>Risk rule:</b> BUY, SELL or WAIT must be based on readable chart evidence, sufficient timeframe context and a clearly defined invalidation level. If price, timeframe, structure or risk cannot be assessed reliably, the correct output is WAIT. Never treat a screenshot review as a guaranteed result or an instruction to risk money.</div>
-  <footer>GOLDGUARD SCREENSHOT TRADER · EARLY ACCESS BUILD · ANALYSIS SERVICE NOT CONNECTED</footer>
+  <footer>GOLDGUARD SCREENSHOT TRADER · MANUAL REVIEW ONLY</footer>
 </main>
 <script>
 (function(){
   "use strict";
-  const fileInput=document.getElementById("chart-file"), preview=document.getElementById("preview"), wrap=document.getElementById("preview-wrap"), meta=document.getElementById("file-meta"), status=document.getElementById("review-status"), copyBtn=document.getElementById("copy");
+  const fileInput=document.getElementById("chart-file"), preview=document.getElementById("preview"), wrap=document.getElementById("preview-wrap"), meta=document.getElementById("file-meta"), status=document.getElementById("review-status"), copyBtn=document.getElementById("copy"), apiInput=document.getElementById("api-url"), output=document.getElementById("analysis-output");
+  apiInput.value=localStorage.getItem("goldguard_api_url")||"";
+  apiInput.addEventListener("change",()=>localStorage.setItem("goldguard_api_url",apiInput.value.trim()));
   let selectedFile=null, brief="";
   function clearImage(){selectedFile=null;fileInput.value="";preview.removeAttribute("src");wrap.style.display="none";copyBtn.disabled=true;brief="";status.innerHTML="<b>WAITING FOR SCREENSHOT.</b><br>Add a chart image to prepare a review request. No live market feed or AI analysis endpoint is connected to this standalone page yet.";}
   fileInput.addEventListener("change",function(){
@@ -77,6 +85,22 @@ footer{text-align:center;color:#8290a2;font-size:11px;padding:18px}
     status.innerHTML="<b>SCREENSHOT READY.</b><br>Check that the symbol, timeframe, candles and price scale are readable, then prepare the review brief.";
   });
   document.getElementById("remove").addEventListener("click",clearImage);
+  document.getElementById("analyze").addEventListener("click",async function(){
+    if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Choose a chart image first.";return;}
+    const endpoint=apiInput.value.trim();
+    if(!/^https:\/\/.+\/api\/analyze$/.test(endpoint)){status.innerHTML="<b>BACKEND NOT CONFIGURED.</b><br>Enter the secure Worker URL ending in /api/analyze.";return;}
+    const btn=this;btn.disabled=true;btn.textContent="Analysing…";output.textContent="";
+    status.innerHTML="<b>REQUEST SENT.</b><br>Waiting for screenshot review. This does not place trades.";
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read image."));reader.readAsDataURL(selectedFile);});
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl,symbol:document.getElementById("symbol").value,timeframe:document.getElementById("timeframe").value,broker:document.getElementById("broker").value,context:document.getElementById("context").value})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error+(result.detail?" "+result.detail:""));
+      output.textContent=result.analysis||"No analysis returned.";
+      status.innerHTML="<b>ANALYSIS RECEIVED — MANUAL REVIEW ONLY.</b><br>Check every visible level yourself. No live feed, account connection or order execution.";
+    }catch(error){status.innerHTML="<b>ANALYSIS FAILED.</b><br>"+String(error.message||error).replace(/[<>]/g,"");}
+    finally{btn.disabled=false;btn.textContent="Analyse screenshot";}
+  });
   document.getElementById("prepare").addEventListener("click",function(){
     if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Please choose a chart image first.";return;}
     const symbol=document.getElementById("symbol").value, timeframe=document.getElementById("timeframe").value, broker=document.getElementById("broker").value.trim(), context=document.getElementById("context").value.trim();
