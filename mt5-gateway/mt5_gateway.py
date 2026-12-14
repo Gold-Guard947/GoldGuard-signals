@@ -117,8 +117,6 @@ class MT5ReadOnlyGateway:
             raise MT5ReadOnlyError(f"Terminal/account unavailable: {self._adapter.last_error()}")
         if not bool(_field(terminal, "connected", False)):
             raise MT5ReadOnlyError("MT5 terminal is disconnected")
-        if not bool(_field(terminal, "trade_allowed", False)):
-            raise MT5ReadOnlyError("Terminal trading permission is disabled")
         if str(_field(account, "server", "")) != self._config.expected_server:
             raise MT5ReadOnlyError("Connected MT5 server does not match configured Exness server")
         login = int(_field(account, "login", 0))
