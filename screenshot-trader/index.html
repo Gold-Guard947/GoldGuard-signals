@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d14">
+<meta name="description" content="GoldGuard Screenshot Trader — chart screenshot intake and structured trade review.">
+<title>GoldGuard Screenshot Trader</title>
+<style>
+:root{color-scheme:dark;--bg:#090d14;--panel:#111925;--panel2:#0d1420;--line:#263447;--gold:#f3c45b;--muted:#a6b2c2;--green:#35d39a;--red:#ff727c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172338 0,#090d14 45%);color:#f5f7fb;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:calc(18px + env(safe-area-inset-top)) 18px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;background:#090d14eF;position:sticky;top:0;z-index:5}
+.logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#ffe39b,#a87514);color:#15100a;font-size:25px;font-weight:900}
+.brand{font-weight:900;letter-spacing:1px}.brand span{color:var(--gold)}.tag{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-top:4px}
+main{max-width:720px;margin:auto;padding:22px 15px calc(40px + env(safe-area-inset-bottom))}
+.eyebrow{font-size:10px;letter-spacing:2px;color:var(--gold);font-weight:900}h1{font-size:29px;line-height:1.12;margin:9px 0}h2{font-size:17px;margin:0 0 12px}.sub,.note{color:var(--muted);line-height:1.6;font-size:13px}
+.card{background:linear-gradient(145deg,#162131,#101722);border:1px solid var(--line);border-radius:18px;padding:16px;margin:15px 0}
+.pill{display:inline-block;border:1px solid #80652c;color:var(--gold);border-radius:30px;padding:6px 9px;font-size:10px;font-weight:800;letter-spacing:.5px}
+.upload{border:1.5px dashed #8c7138;border-radius:16px;background:#161e2a;padding:23px 15px;text-align:center;display:block;cursor:pointer}
+.upload strong{display:block;margin:9px 0 4px}.upload small{color:var(--muted);font-size:12px}.upload input{position:absolute;width:1px;height:1px;opacity:0}
+#preview-wrap{display:none;margin-top:13px}#preview{width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:#05080d;border:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}select,input[type=text],textarea{width:100%;background:#0b111b;color:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+textarea{min-height:78px;resize:vertical}
+button,.button{border:0;border-radius:11px;padding:14px 16px;font:inherit;font-weight:850;cursor:pointer;text-align:center}
+.primary{width:100%;background:linear-gradient(100deg,#f6d47f,#c28b27);color:#17120a}
+.secondary{background:#1a2738;color:#f4f6fa;border:1px solid var(--line)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.warning{border-left:3px solid var(--gold);padding:10px 12px;background:#241e12;border-radius:8px;color:#f4dfb1;font-size:12px;line-height:1.55}
+.status{padding:13px;border-radius:12px;background:#0d1722;border:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--muted)}
+.status b{color:var(--gold)}
+#file-meta{font-size:11px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+footer{text-align:center;color:#8290a2;font-size:11px;padding:18px}
+@media(max-width:390px){.row{grid-template-columns:1fr}.actions{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="logo">♛</div><div><div class="brand">GOLD<span>GUARD</span></div><div class="tag">SCREENSHOT TRADER • XAUUSD FIRST</div></div></header>
+<main>
+  <div class="eyebrow">CHART REVIEW WORKSPACE</div>
+  <h1>Turn your chart screenshot into a disciplined trade review.</h1>
+  <p class="sub">Upload a clear MT5 chart screenshot. This first version prepares your chart and context for review. It will not invent a BUY or SELL signal when the analysis service is not connected.</p>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px"><h2>1. Add your chart screenshot</h2><span class="pill">IMAGE INTAKE</span></div>
+    <label class="upload" for="chart-file"><div style="font-size:34px">📈</div><strong>Choose screenshot from Photos</strong><small>PNG, JPG or WEBP · One chart at a time</small><input id="chart-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="preview-wrap"><img id="preview" alt="Selected chart screenshot"><div id="file-meta"></div><button id="remove" class="secondary" style="width:100%;margin-top:9px">Remove screenshot</button></div>
+  </div>
+  <div class="card">
+    <h2>2. Tell us what we're looking at</h2>
+    <div class="row">
+      <div><label for="symbol">Instrument</label><select id="symbol"><option value="XAUUSD">XAUUSD · Gold</option><option value="EURUSD">EURUSD</option><option value="GBPUSD">GBPUSD</option><option value="NAS100">NAS100</option><option value="Other">Other / unclear</option></select></div>
+      <div><label for="timeframe">Chart timeframe</label><select id="timeframe"><option>M5</option><option>M15</option><option>H1</option><option>M1</option><option>H4</option><option>D1</option><option>Multiple timeframes</option><option>Not sure</option></select></div>
+    </div>
+    <label for="broker">Broker / account type (optional)</label><input id="broker" type="text" placeholder="e.g. Exness Standard">
+    <label for="context" style="margin-top:12px">Anything important? (optional)</label><textarea id="context" placeholder="e.g. Current price, spread, session, or what setup you noticed"></textarea>
+  </div>
+  <div class="card">
+    <h2>3. Review status</h2>
+    <div class="status" id="review-status"><b>WAITING FOR SCREENSHOT.</b><br>Add a chart image to prepare a review request. No live market feed or AI analysis endpoint is connected to this standalone page yet.</div>
+    <div class="actions"><button id="prepare" class="primary">Prepare review brief</button><button id="copy" class="secondary" disabled>Copy review brief</button></div>
+    <p class="note" id="copy-note">The brief helps keep each chart review consistent. It does not itself analyse the image or create a trade signal.</p>
+  </div>
+  <div class="warning"><b>Risk rule:</b> BUY, SELL or WAIT must be based on readable chart evidence, sufficient timeframe context and a clearly defined invalidation level. If price, timeframe, structure or risk cannot be assessed reliably, the correct output is WAIT. Never treat a screenshot review as a guaranteed result or an instruction to risk money.</div>
+  <footer>GOLDGUARD SCREENSHOT TRADER · EARLY ACCESS BUILD · ANALYSIS SERVICE NOT CONNECTED</footer>
+</main>
+<script>
+(function(){
+  "use strict";
+  const fileInput=document.getElementById("chart-file"), preview=document.getElementById("preview"), wrap=document.getElementById("preview-wrap"), meta=document.getElementById("file-meta"), status=document.getElementById("review-status"), copyBtn=document.getElementById("copy");
+  let selectedFile=null, brief="";
+  function clearImage(){selectedFile=null;fileInput.value="";preview.removeAttribute("src");wrap.style.display="none";copyBtn.disabled=true;brief="";status.innerHTML="<b>WAITING FOR SCREENSHOT.</b><br>Add a chart image to prepare a review request. No live market feed or AI analysis endpoint is connected to this standalone page yet.";}
+  fileInput.addEventListener("change",function(){
+    const f=fileInput.files&&fileInput.files[0];if(!f)return;
+    if(!/^image\/(png|jpeg|webp)$/.test(f.type)){alert("Please choose a PNG, JPG or WEBP image.");fileInput.value="";return;}
+    if(f.size>12*1024*1024){alert("Please choose an image smaller than 12 MB.");fileInput.value="";return;}
+    selectedFile=f;const url=URL.createObjectURL(f);preview.src=url;wrap.style.display="block";meta.textContent=f.name+" · "+(f.size/1024/1024).toFixed(2)+" MB";
+    status.innerHTML="<b>SCREENSHOT READY.</b><br>Check that the symbol, timeframe, candles and price scale are readable, then prepare the review brief.";
+  });
+  document.getElementById("remove").addEventListener("click",clearImage);
+  document.getElementById("prepare").addEventListener("click",function(){
+    if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Please choose a chart image first.";return;}
+    const symbol=document.getElementById("symbol").value, timeframe=document.getElementById("timeframe").value, broker=document.getElementById("broker").value.trim(), context=document.getElementById("context").value.trim();
+    brief="GOLDGUARD SCREENSHOT REVIEW REQUEST\nInstrument: "+symbol+"\nChart timeframe: "+timeframe+"\nBroker/account: "+(broker||"Not provided")+"\nAdditional context: "+(context||"None provided")+"\nScreenshot file: "+selectedFile.name+"\n\nPlease inspect the attached chart image. Return BUY, SELL or WAIT only when supported by visible evidence. Assess market structure, liquidity, displacement, fair value gaps/order blocks where visible, key levels, entry area, invalidation/stop, targets, spread/news limitations and risk-to-reward. State what cannot be verified from the screenshot. If evidence is incomplete or unclear, return WAIT. Do not invent live price, spread, news or certainty.\n\nNOTE: This page prepares context only; it does not run AI image analysis.";
+    copyBtn.disabled=false;status.innerHTML="<b>REVIEW BRIEF PREPARED.</b><br>The screenshot is selected and the context brief is ready to copy. The image itself still needs to be attached to the analysis conversation.";
+  });
+  copyBtn.addEventListener("click",async function(){if(!brief)return;try{await navigator.clipboard.writeText(brief);document.getElementById("copy-note").textContent="Review brief copied. Attach the selected screenshot when you send the brief for analysis.";}catch(e){const t=document.createElement("textarea");t.value=brief;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();document.getElementById("copy-note").textContent="Review brief copied. Attach the selected screenshot when you send the brief for analysis."; }});
+})();
+</script>
+</body>
+</html>
