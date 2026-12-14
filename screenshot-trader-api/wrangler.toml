@@ -4,4 +4,4 @@ compatibility_date = "2026-12-14"
 
 [vars]
 ALLOWED_ORIGIN = "https://gold-guard947.github.io"
-OPENAI_MODEL = "gpt-6.3-astra"
+OPENAI_MODEL = "gpt-4.1-mini"
