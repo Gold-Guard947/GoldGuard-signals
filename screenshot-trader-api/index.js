@@ -1,7 +1,7 @@
 /**
  * GoldGuard Screenshot Trader — Cloudflare Worker API
  * Required secret: OPENAI_API_KEY
- * Optional vars: OPENAI_MODEL (defaults to gpt-6.3-astra), ALLOWED_ORIGIN
+ * Optional vars: OPENAI_MODEL (defaults to gpt-4.1-mini), ALLOWED_ORIGIN
  */
 const cors = (origin, allowed) => ({
   "Access-Control-Allow-Origin": origin === allowed ? allowed : "null",
@@ -59,7 +59,7 @@ Strict rules:
         method: "POST",
         headers: { "Authorization": `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: env.OPENAI_MODEL || "gpt-6.3-astra",
+          model: env.OPENAI_MODEL || "gpt-4.1-mini",
           store: false,
           input: [{ role: "user", content: [
             { type: "input_text", text: prompt },
@@ -71,7 +71,7 @@ Strict rules:
       if (!api.ok) return Response.json({ error: "AI provider request failed.", detail: data.error?.message || "Provider error." }, { status: 502, headers });
       const output = (data.output || []).flatMap(x => x.content || []).filter(x => x.type === "output_text").map(x => x.text).join("\n").trim();
       if (!output) return Response.json({ error: "The analysis service returned no readable result." }, { status: 502, headers });
-      return Response.json({ analysis: output, model: env.OPENAI_MODEL || "gpt-6.3-astra", mode: "SCREENSHOT_REVIEW_ONLY" }, { headers });
+      return Response.json({ analysis: output, model: env.OPENAI_MODEL || "gpt-4.1-mini", mode: "SCREENSHOT_REVIEW_ONLY" }, { headers });
     } catch (error) {
       return Response.json({ error: "Could not process the screenshot request.", detail: String(error?.message || error).slice(0, 250) }, { status: 500, headers });
     }
