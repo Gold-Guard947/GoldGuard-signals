@@ -45,6 +45,7 @@ class AccountRiskState:
     equity: Decimal
     day_start_equity: Decimal
     high_watermark_equity: Decimal
+    free_margin: Decimal
     existing_open_risk: Decimal = Decimal("0")
     daily_loss_limit_fraction: Decimal | None = None
 
