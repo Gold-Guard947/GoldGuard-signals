@@ -31,7 +31,7 @@ class MT5ReadOnlyAdapter(Protocol):
 @dataclass(frozen=True)
 class GatewayConfig:
     expected_server: str
-    expected_login: int | None = None
+    expected_login: int
     max_quote_age_seconds: float = 5.0
     max_future_clock_skew_seconds: float = 2.0
 
@@ -83,10 +83,14 @@ class MT5ReadOnlyGateway:
     """Read-only terminal facade with strict account, feed and data checks."""
 
     def __init__(self, adapter: MT5ReadOnlyAdapter, config: GatewayConfig):
-        if not config.expected_server.strip():
+        if not config.expected_server or not config.expected_server.strip():
             raise ValueError("expected_server is required")
-        if config.max_quote_age_seconds <= 0:
-            raise ValueError("max_quote_age_seconds must be positive")
+        if not isinstance(config.expected_login, int) or isinstance(config.expected_login, bool) or config.expected_login <= 0:
+            raise ValueError("expected_login must be the verified positive numeric MT5 login")
+        if not math.isfinite(config.max_quote_age_seconds) or config.max_quote_age_seconds <= 0:
+            raise ValueError("max_quote_age_seconds must be finite and positive")
+        if not math.isfinite(config.max_future_clock_skew_seconds) or config.max_future_clock_skew_seconds < 0:
+            raise ValueError("max_future_clock_skew_seconds must be finite and non-negative")
         self._adapter = adapter
         self._config = config
         self._initialized = False
@@ -120,13 +124,13 @@ class MT5ReadOnlyGateway:
         if str(_field(account, "server", "")) != self._config.expected_server:
             raise MT5ReadOnlyError("Connected MT5 server does not match configured Exness server")
         login = int(_field(account, "login", 0))
-        if self._config.expected_login is not None and login != self._config.expected_login:
+        if login != self._config.expected_login:
             raise MT5ReadOnlyError("Connected MT5 login does not match configured account")
         return {
             "status": "READ_ONLY_CONNECTED",
             "terminal_connected": True,
             "server_verified": True,
-            "login_verified": self._config.expected_login is None or login == self._config.expected_login,
+            "login_verified": True,
             "account_login_masked": _mask_login(login),
             "server": str(_field(account, "server", "")),
             "observed_at_utc": _utc_now(),
@@ -136,7 +140,7 @@ class MT5ReadOnlyGateway:
     def account_snapshot(self) -> AccountSnapshot:
         self.health()
         account = self._adapter.account_info()
-        snap = AccountSnapshot(
+        return AccountSnapshot(
             login=int(_field(account, "login")),
             server=str(_field(account, "server")),
             currency=str(_field(account, "currency")),
@@ -146,7 +150,6 @@ class MT5ReadOnlyGateway:
             trade_allowed=bool(_field(account, "trade_allowed", False)),
             trade_expert=bool(_field(account, "trade_expert", False)),
         )
-        return snap
 
     def symbol_snapshot(self, symbol: str) -> SymbolSnapshot:
         self.health()
@@ -191,14 +194,22 @@ class MT5ReadOnlyGateway:
         raw_time = _field(tick, "time", None)
         if raw_time is None:
             raise MT5ReadOnlyError("Tick has no source timestamp")
-        tick_epoch = float(raw_time)
+        try:
+            tick_epoch = float(raw_time)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MT5ReadOnlyError("Tick timestamp is invalid") from exc
+        if not math.isfinite(tick_epoch):
+            raise MT5ReadOnlyError("Tick timestamp is invalid")
         now = time.time()
         age = now - tick_epoch
         if age < -self._config.max_future_clock_skew_seconds:
             raise MT5ReadOnlyError("Tick timestamp is unexpectedly in the future")
         if age > self._config.max_quote_age_seconds:
             raise MT5ReadOnlyError(f"Stale quote: age {age:.3f}s exceeds limit")
-        tick_utc = datetime.fromtimestamp(tick_epoch, tz=timezone.utc).isoformat()
+        try:
+            tick_utc = datetime.fromtimestamp(tick_epoch, tz=timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError) as exc:
+            raise MT5ReadOnlyError("Tick timestamp is outside the supported range") from exc
         return QuoteSnapshot(
             symbol=symbol,
             bid=bid,
@@ -210,10 +221,7 @@ class MT5ReadOnlyGateway:
         )
 
     def read_market_state(self, symbol: str) -> Mapping[str, Any]:
-        """Return one read-only health/account/spec/quote snapshot.
-
-        This is observational only. It does not create, modify or close orders.
-        """
+        """Return one read-only health/account/spec/quote snapshot."""
         return {
             "health": self.health(),
             "account": asdict(self.account_snapshot()),
@@ -245,7 +253,6 @@ class OfficialMetaTrader5Adapter:
         self._mt5 = mt5
 
     def initialize(self) -> bool:
-        # Uses the already configured local terminal session; no credentials here.
         return bool(self._mt5.initialize())
 
     def shutdown(self) -> None:
