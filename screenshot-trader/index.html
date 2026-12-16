@@ -86,22 +86,6 @@ footer{text-align:center;color:#8290a2;font-size:11px;padding:18px}
   });
   document.getElementById("remove").addEventListener("click",clearImage);
   document.getElementById("analyze").addEventListener("click",async function(){
-    if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Choose a chart image first.";return;}
-    const endpoint=apiInput.value.trim();
-    if(!/^https:\/\/.+\/api\/analyze$/.test(endpoint)){status.innerHTML="<b>BACKEND NOT CONFIGURED.</b><br>Enter the secure Worker URL ending in /api/analyze.";return;}
-    const btn=this;btn.disabled=true;btn.textContent="Analysing…";output.textContent="";
-    status.innerHTML="<b>REQUEST SENT.</b><br>Waiting for screenshot review. This does not place trades.";
-    try{
-      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read image."));reader.readAsDataURL(selectedFile);});
-      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl,symbol:document.getElementById("symbol").value,timeframe:document.getElementById("timeframe").value,broker:document.getElementById("broker").value,context:document.getElementById("context").value})});
-      const result=await response.json();
-      if(!response.ok)throw new Error(result.error+(result.detail?" "+result.detail:""));
-      output.textContent=result.analysis||"No analysis returned.";
-      status.innerHTML="<b>ANALYSIS RECEIVED — MANUAL REVIEW ONLY.</b><br>Check every visible level yourself. No live feed, account connection or order execution.";
-    }catch(error){status.innerHTML="<b>ANALYSIS FAILED.</b><br>"+String(error.message||error).replace(/[<>]/g,"");}
-    finally{btn.disabled=false;btn.textContent="Analyse screenshot";}
-  });
-  document.getElementById("analyze").addEventListener("click",async function(){
     if(!selectedFile){status.innerHTML="<b>SCREENSHOT REQUIRED.</b><br>Please choose a chart image first.";return;}
     const endpoint=apiInput.value.trim();
     if(!endpoint){status.innerHTML="<b>BACKEND NOT CONNECTED.</b><br>Enter the Cloudflare Worker URL ending in /api/analyze after deployment.";return;}
